@@ -42,6 +42,12 @@ def probe_video(path: Path) -> dict:
     }
 
 
+def stream_seconds(path: Path) -> dict[str, float]:
+    """Длительность дорожек файла: {"video": ..., "audio": ...}."""
+    streams = _ffprobe(Path(path)).get("streams", [])
+    return {s["codec_type"]: float(s["duration"]) for s in streams if s.get("duration")}
+
+
 def clip_duration(path: Path) -> float:
     return probe_video(path)["duration"]
 

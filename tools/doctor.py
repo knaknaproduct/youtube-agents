@@ -12,11 +12,14 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
+from tools.channels import CHANNELS, FONT_DIR
 from tools.env import read_dotenv_key
 from tools.probe import ffmpeg_has_subtitles
 
 PY_VERSION = tuple(sys.version_info[:3])
 MIN_PY = (3, 9)
+GEO_FILE = Path("assets/geo/ne_50m_admin_0_countries.geojson")
+DEFAULT_MIN_FREE_GB = 10
 
 VENV_HINT = ("активируйте окружение: source .venv/bin/activate, "
              "затем pip install -r requirements.txt (см. README, «Установка»)")
@@ -68,12 +71,56 @@ def check_subtitles() -> Check:
 
 
 def check_stock_key() -> Check:
-    for name in ("PIXABAY_API_KEY", "PEXELS_API_KEY"):
-        if os.environ.get(name, "").strip() or read_dotenv_key(name):
-            return Check(True, f"{name}: найден")
-    return Check(False, "PIXABAY_API_KEY: не найден",
+    name = "PIXABAY_API_KEY"
+    if os.environ.get(name, "").strip() or read_dotenv_key(name):
+        return Check(True, f"{name}: найден")
+    return Check(False, f"{name}: не найден",
                  "скопируйте .env.example в .env и впишите строку PIXABAY_API_KEY=ваш_ключ "
                  "(бесплатно на https://pixabay.com/api/docs/)")
+
+
+def check_geo() -> Check:
+    if GEO_FILE.is_file():
+        return Check(True, "данные для карт")
+    return Check(False, "данные для карт: не найдены", "выполните python3 -m tools.geo --download")
+
+
+def check_channels() -> Check:
+    try:
+        import yaml
+    except ImportError:
+        return Check(False, "каналы: не прочитать без PyYAML", VENV_HINT)
+    problems = []
+    for channel in CHANNELS:
+        folder = Path("channels") / channel
+        if not (folder / "brand.md").is_file() or not (folder / "style.yaml").is_file():
+            problems.append(f"{channel}: нет brand.md или style.yaml")
+            continue
+        font = yaml.safe_load((folder / "style.yaml").read_text("utf-8")).get("font_file", "")
+        if not (FONT_DIR / font).is_file():
+            problems.append(f"{channel}: нет шрифта {font} в {FONT_DIR}")
+    if problems:
+        return Check(False, "каналы: " + "; ".join(problems), "верните файлы канала или установите шрифт")
+    return Check(True, "каналы и шрифты")
+
+
+def _min_free_gb() -> float:
+    """Порог из config.yaml; если файл испорчен, об этом отдельно скажет check_config."""
+    try:
+        import yaml
+        data = yaml.safe_load(Path("config.yaml").read_text("utf-8"))
+        return float(data.get("min_free_gb", DEFAULT_MIN_FREE_GB))
+    except (ImportError, OSError, AttributeError, ValueError, yaml.YAMLError):
+        return DEFAULT_MIN_FREE_GB
+
+
+def check_disk() -> Check:
+    free = shutil.disk_usage(".").free / 10**9
+    need = _min_free_gb()
+    label = f"Свободное место: {free:.0f} ГБ"
+    if free >= need:
+        return Check(True, label)
+    return Check(False, f"{label}, нужно минимум {need:.0f} ГБ", "освободите место на диске")
 
 
 def check_config(path: str = "config.yaml") -> Check:
@@ -99,17 +146,21 @@ def run_checks() -> list[Check]:
         check_python(),
         check_module("yaml", "PyYAML"),
         check_module("edge_tts", "edge-tts"),
+        check_module("matplotlib", "matplotlib"),
         check_binary("ffmpeg"),
         check_binary("ffprobe"),
         check_subtitles(),
         check_stock_key(),
         check_config(),
+        check_geo(),
+        check_channels(),
+        check_disk(),
     ]
 
 
 def main() -> int:
     checks = run_checks()
-    print("Проверка установки smm-agents:")
+    print("Проверка установки youtube-agents:")
     for c in checks:
         print(f"{'✅' if c.ok else '❌'} {c.label}")
         if not c.ok and c.hint:

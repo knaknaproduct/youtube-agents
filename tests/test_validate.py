@@ -208,3 +208,42 @@ def test_cli_visuals_reads_sources_file(tmp_path):
     (run / "sources.md").write_text("https://nasa.gov/data", "utf-8")
     r = _cli(run, "visuals")
     assert "data_source" not in r.stdout
+
+
+def _final(tmp_path, sec=2, target=2, w=1920, h=1080, audio=True):
+    clip = make_clip(tmp_path / "f.mp4", sec, w, h, audio=audio)
+    return check_final(clip, cfg, {"target_sec": target})
+
+
+@needs_ffmpeg
+def test_final_ok(tmp_path):
+    assert _final(tmp_path) == []
+
+
+@needs_ffmpeg
+def test_final_flags_wrong_resolution(tmp_path):
+    assert any("1920x1080" in e for e in _final(tmp_path, w=640, h=360))
+
+
+@needs_ffmpeg
+def test_final_flags_missing_audio(tmp_path):
+    assert any("audio" in e for e in _final(tmp_path, audio=False))
+
+
+@needs_ffmpeg
+def test_final_rejects_short_video(tmp_path):
+    assert any("длительность" in e for e in _final(tmp_path, target=10))
+
+
+@needs_ffmpeg
+def test_final_rejects_video_over_limit(tmp_path):
+    assert any("длительность" in e for e in _final(tmp_path, sec=3, target=2))
+
+
+@needs_ffmpeg
+def test_final_rejects_audio_shorter_than_video(tmp_path):
+    video = make_clip(tmp_path / "v.mp4", 2, 1920, 1080)
+    out = tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-f", "lavfi", "-i",
+                    "anullsrc=r=44100:cl=stereo:d=1", "-c:v", "copy", "-c:a", "aac", str(out)], check=True)
+    assert any("расход" in e for e in check_final(out, cfg, {"target_sec": 2}))

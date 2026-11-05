@@ -4,7 +4,11 @@ import pytest
 
 import tools.doctor as d
 
-SECRET = "pexels-secret-value"
+from collections import namedtuple
+
+Usage = namedtuple("Usage", "free")
+
+SECRET = "pixabay-secret-value"
 
 
 @pytest.fixture
@@ -15,35 +19,45 @@ def all_ok(monkeypatch, tmp_path):
     monkeypatch.setattr(d, "_importable", lambda name: True)
     monkeypatch.setattr(d.shutil, "which", lambda name: f"/opt/homebrew/bin/{name}")
     monkeypatch.setattr(d, "ffmpeg_has_subtitles", lambda: True)
-    monkeypatch.setenv("PEXELS_API_KEY", SECRET)
-    monkeypatch.delenv("PIXABAY_API_KEY", raising=False)
+    monkeypatch.setenv("PIXABAY_API_KEY", SECRET)
+    monkeypatch.setattr(d, "FONT_DIR", tmp_path / "fonts")
+    (tmp_path / "fonts").mkdir()
+    for channel in ("science", "history", "business"):
+        folder = tmp_path / "channels" / channel
+        folder.mkdir(parents=True)
+        (folder / "brand.md").write_text("бренд", "utf-8")
+        (folder / "style.yaml").write_text(f"font_file: {channel}.ttf\n", "utf-8")
+        (tmp_path / "fonts" / f"{channel}.ttf").write_bytes(b"f")
+    (tmp_path / "assets" / "geo").mkdir(parents=True)
+    (tmp_path / "assets" / "geo" / "ne_50m_admin_0_countries.geojson").write_text("{}", "utf-8")
+    monkeypatch.setattr(d.shutil, "disk_usage", lambda p: Usage(50 * 10**9))
     return tmp_path
 
 
 def test_all_ok_exit_0_and_key_value_never_printed(all_ok, capsys):
     assert d.main() == 0
     out = capsys.readouterr().out
-    assert "❌" not in out and out.count("✅") == 8
+    assert "❌" not in out and out.count("✅") == 12
     assert "найден" in out and SECRET not in out
 
 
 def test_key_from_dotenv(all_ok, monkeypatch, capsys):
-    monkeypatch.delenv("PEXELS_API_KEY")
-    (all_ok / ".env").write_text(f"PEXELS_API_KEY={SECRET}\n", "utf-8")
+    monkeypatch.delenv("PIXABAY_API_KEY")
+    (all_ok / ".env").write_text(f"PIXABAY_API_KEY={SECRET}\n", "utf-8")
     assert d.main() == 0
     out = capsys.readouterr().out
     assert SECRET not in out
 
 
 def test_missing_key(all_ok, monkeypatch, capsys):
-    monkeypatch.delenv("PEXELS_API_KEY")
+    monkeypatch.delenv("PIXABAY_API_KEY")
     assert d.main() == 1
     out = capsys.readouterr().out
     assert "❌ PIXABAY_API_KEY: не найден" in out and ".env" in out
 
 
 def test_pixabay_key_found(all_ok, monkeypatch, capsys):
-    monkeypatch.delenv("PEXELS_API_KEY")
+    monkeypatch.delenv("PIXABAY_API_KEY")
     (all_ok / ".env").write_text(f"PIXABAY_API_KEY={SECRET}\n", "utf-8")
     assert d.main() == 0
     out = capsys.readouterr().out
@@ -91,3 +105,23 @@ def test_bad_config(all_ok, capsys, content):
         cfg.write_text(content, "utf-8")
     assert d.main() == 1
     assert "❌ config.yaml" in capsys.readouterr().out
+
+
+def test_doctor_reports_low_disk(all_ok, monkeypatch, capsys):
+    monkeypatch.setattr(d.shutil, "disk_usage", lambda p: Usage(3 * 10**9))
+    assert d.main() == 1
+    assert "❌ Свободное место" in capsys.readouterr().out
+
+
+def test_doctor_reports_missing_geo_and_font(all_ok, capsys):
+    (all_ok / "assets" / "geo" / "ne_50m_admin_0_countries.geojson").unlink()
+    (all_ok / "fonts" / "history.ttf").unlink()
+    assert d.main() == 1
+    out = capsys.readouterr().out
+    assert "tools.geo --download" in out and "history.ttf" in out
+
+
+def test_doctor_reports_missing_channel_file(all_ok, capsys):
+    (all_ok / "channels" / "science" / "brand.md").unlink()
+    assert d.main() == 1
+    assert "science" in capsys.readouterr().out

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from tools.common import iter_scenes, load_config, load_timeline
 from tools.licenses import check_music, parse_licenses
-from tools.probe import clip_duration, probe_video
+from tools.probe import clip_duration, probe_video, stream_seconds
 from tools.timing import estimate_sec
 
 STAGES = ("script", "visuals", "tts", "render")
@@ -19,6 +19,7 @@ VISUAL_TYPES = FILE_TYPES + GENERATED_TYPES
 LONG_VIDEO_SEC = 600
 LONG_MIN_CHAPTERS, LONG_MAX_CHAPTERS = 6, 10
 MIN_CHAPTERS = 3
+MAX_AV_DIFF_SEC = 0.1
 
 
 def validate_topics(data: dict) -> list[str]:
@@ -162,21 +163,25 @@ def validate(tl: dict, stage: str, durations: dict[str, float] | None = None,
     return _music(tl, licenses or {})
 
 
-def check_final(path: Path, config: dict) -> list[str]:
-    r = config.get("render", {})
+def check_final(path: Path, config: dict, tl: dict | None = None) -> list[str]:
+    r = config["render"]
     info = probe_video(Path(path))
     errs = []
     w, h = r["width"], r["height"]
     if (info["width"], info["height"]) != (w, h):
         errs.append(f"final: разрешение {info['width']}x{info['height']}, нужно {w}x{h}")
-    fps = r.get("fps", 30)
+    fps = r["fps"]
     if abs(info["fps"] - fps) > 0.5:
         errs.append(f"final: fps {info['fps']:.2f}, нужно {fps}")
     if not info["has_audio"]:
         errs.append("final: нет audio дорожки")
-    mx = config.get("max_duration_sec", 60)
-    if info["duration"] > mx:
-        errs.append(f"final: длительность {info['duration']:.1f} с превышает max_duration_sec={mx}")
+    else:
+        secs = stream_seconds(Path(path))
+        if abs(secs["video"] - secs["audio"]) >= MAX_AV_DIFF_SEC:
+            errs.append(f"final: звук и видео расходятся: {secs['audio']:.2f} и {secs['video']:.2f} с")
+    lo, hi = duration_limits(tl or {}, config)
+    if not lo <= info["duration"] <= hi:
+        errs.append(f"final: длительность {info['duration']:.1f} с вне границ {lo:.0f}–{hi:.0f} с")
     return errs
 
 
@@ -214,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
         errs += validate(tl, a.stage, durations=durations, licenses=licenses, config=cfg, sources=sources)
     if a.final:
         try:
-            errs += check_final(run / "final.mp4", load_config())
+            errs += check_final(run / "final.mp4", load_config(), load_timeline(run))
         except Exception as e:
             errs.append(f"final: {e}")
     if errs:

@@ -18,14 +18,13 @@ from matplotlib.font_manager import FontProperties
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import FuncFormatter
 
-from tools.channels import load_style
+from tools.channels import FONT_DIR, load_style
 from tools.common import iter_scenes, load_config, load_timeline, save_timeline, write_status
 from tools.geo import GEO_FILE, largest_ring, load_countries, ring_box
 
 WIDTH, HEIGHT, FPS = 1920, 1080, 30
 ANIM_SEC = 3.0   # анимация занимает начало клипа, дальше кадр держится: так рисуется быстро
 CARD_ANIM_SEC = 1.0
-FONT_DIR = Path.home() / "Library" / "Fonts"
 WORLD = (-180.0, -60.0, 180.0, 85.0)
 RATIO = WIDTH / HEIGHT
 STATE_FILE = "drawn.json"
