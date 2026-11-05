@@ -17,7 +17,7 @@ from typing import Callable, Protocol
 from tools.common import find_scene, iter_scenes, load_timeline, retry, save_timeline
 from tools.env import read_dotenv_key
 
-Candidate = dict  # id, url, preview, source, license, duration_sec, width, height, download_url
+Candidate = dict  # id, url, tags, preview, source, license, duration_sec, width, height, download_url
 
 PIXABAY_SEARCH_URL = "https://pixabay.com/api/videos/"
 PIXABAY_CACHE_DIR = Path(".cache/pixabay")
@@ -90,6 +90,7 @@ def parse_pixabay(response: dict, min_duration_sec: float) -> list[Candidate]:
             "id": str(v["id"]),
             "type": "stock",
             "url": v.get("pageURL", ""),
+            "tags": v.get("tags", ""),
             "preview": f.get("thumbnail", ""),
             "source": "Pixabay",
             "license": "Pixabay Content License",

@@ -21,7 +21,7 @@ model: sonnet
 
 `python3 -m tools.stock_search "milky way timelapse" --min-duration 9 --limit 5 --run "RUN"`
 
-Выбери по содержанию и запиши тем же запросом:
+Выбери по полю `tags`: теги должны совпадать со смыслом сцены. Запиши тем же запросом:
 
 `python3 -m tools.stock_search "milky way timelapse" --min-duration 9 --limit 5 --download "RUN/assets/clips" --pick 12345 --run "RUN" --scene 1-2`
 

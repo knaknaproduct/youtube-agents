@@ -412,3 +412,9 @@ def test_write_clip_replaces_generated_visual(tmp_path):
     cand = parse_pixabay(load_fixture("pixabay_sample.json"), 4.0)[0]
     visual = write_clip(tmp_path, "1-1", cand, tmp_path / "a.mp4")
     assert visual["type"] == "stock" and visual["query"] == "q" and "spec" not in visual
+
+
+def test_parse_pixabay_keeps_tags_for_choosing_a_clip():
+    hit = {"id": 7, "duration": 20, "pageURL": "https://pixabay.com/videos/id-7/", "tags": "comet, space",
+           "videos": {"large": {"url": "https://x/7.mp4", "width": 1920, "height": 1080, "size": 10}}}
+    assert parse_pixabay({"hits": [hit]}, 4.0)[0]["tags"] == "comet, space"
