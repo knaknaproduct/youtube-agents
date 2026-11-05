@@ -1,3 +1,18 @@
+archive_cellar:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval archive cellar, stone vaulted ceiling, wooden shelves with rolled
+    scrolls and folders, a lantern, dust, dim light
+barn:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval barn and pigsty interior, wooden beams, hay, wooden pen fence,
+    straw floor, feeding trough, light coming through planks
+basel_wall:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval city wall of Basel with towers and a gate, river nearby, stone
+    bridge, half-timbered houses behind the wall, blue sky
 burning_village:
   date: '2026-11-05'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
@@ -7,21 +22,73 @@ castle_gate:
   date: '2026-11-05'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: stone castle gate with drawbridge and towers, moat, flags, morning light
+church_inside:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: inside a plain medieval village church, stone walls, wooden pews in rows,
+    wooden pulpit on the left, altar with candles at the end, stained glass window,
+    warm light
+church_outside:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval village stone church exterior with a bell tower, small cemetery
+    wall, dirt path, trees, village houses behind, overcast sky
+court_hall:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval courtroom interior, stone walls, tall wooden judges bench with
+    three high-backed chairs, wooden railing, defendant bench, narrow arched windows
+    with light beams, banners, plank floor
+courthouse_dusk:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval stone town hall building at dusk, tall windows with dim light,
+    stone steps, empty cobblestone square, dark blue sky
 farmland:
   date: '2026-11-05'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: medieval farmland, peasant huts, wheat fields, windmill, distant castle,
     sunny day
+forest_road:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: dirt road through a medieval forest, tall trees, bushes, sunlight through
+    leaves, winding road into the distance
+gallows_field:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: empty open field with a wooden gallows far in the distance on a hill, overcast
+    sky, dry grass, a dirt road, grey mood
 great_hall:
   date: '2026-11-05'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: grand medieval castle great hall interior, long wooden table, banners, stone
     pillars, fireplace, torches
+hill_city:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: grassy hill outside a medieval walled town with towers in the distance,
+    dirt path leading up the hill, cloudy sky
+lake_shore:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval lake shore, calm blue lake, reeds, wooden dock, mountains in the
+    distance, small town on the far bank, morning light
+lawyer_study:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval lawyer study room, big wooden desk with stacks of papers, shelves
+    full of thick books and scrolls, candles, narrow window, wooden floor
 market_street:
   date: '2026-11-05'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: detailed medieval market street with timber-framed houses, cobblestones,
     market stalls, barrels, distant castle on a hill, sunny blue sky with clouds
+prison_cell:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval prison cell, rough stone walls, small barred window with light,
+    straw on the floor, heavy wooden door with iron bands, chain on the wall
 scriptorium:
   date: '2026-11-05'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
@@ -46,3 +113,13 @@ viking_shore:
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: viking longships at a rocky northern shore, grey sea, cliffs, small monastery
     on the hill, stormy sky
+vineyard:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval vineyard on rolling hills, rows of grapevines, small farmhouse,
+    dirt path, sunny sky
+winter_street:
+  date: '2026-11-06'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval village street in winter, snow on thatched roofs and ground, timber-framed
+    houses, bare trees, grey sky, smoke from chimneys
