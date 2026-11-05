@@ -212,7 +212,7 @@ def test_allowed_visuals_follow_the_switch():
     assert allowed_visuals({"graphics": False}) == ("drawing",)
 ```
 
-В `test_script_merge.py`: без `fmt` поля `format` в timeline нет; `fmt` записывается; повторный вызов без `fmt` сохраняет формат и рисунок сцены с тем же `query`. В `test_validate.py`: для формата реплика на 9 секунд это ошибка, кадр `stock` это ошибка, `drawing` без `spec` это ошибка, `map` при `graphics: false` это ошибка, `map` при `graphics: true` проходит, `chart` без `data_source` по-прежнему ошибка. В `test_graphics.py`: при формате клип карты длится `estimate_sec(voiceover) * 0.9`, без формата `graphic_sec`; заставка и карта получают цвета формата.
+В `test_script_merge.py`: без `fmt` поля `format` в timeline нет; `fmt` записывается; повторный вызов без `fmt` сохраняет формат и рисунок сцены с тем же `query`. В `test_validate.py`: для формата реплика на 9 секунд это ошибка, кадр `stock` это ошибка, `drawing` без `spec` это ошибка, `map` при `graphics: false` это ошибка, `map` при `graphics: true` проходит, `chart` без `data_source` по-прежнему ошибка. В `test_graphics.py`: заставка и карта получают цвета формата.
 
 - [ ] **Step 2: Убедиться, что тесты падают**
 
@@ -224,7 +224,6 @@ Expected: новые тесты FAIL.
 - `config.yaml`: раздел `formats` из описания системы.
 - `validate()`, `synthesize_scenes`, `render_run`, `render()` и `make_cover` в начале вызывают `effective_config`. Где загружается `load_style`, результат проходит через `effective_style`.
 - `_script` при наличии формата сверяет `visual.type` с `allowed_visuals`.
-- `render_run`: `sec = estimate_sec(scene["voiceover"]) * 0.9` при наличии формата, значение входит в `digest`.
 - Файлы форматов: манера из раздела «Форматы» описания системы, реплика 10–18 слов, `query` по-русски, когда ставить карту, график или таймлайн. Запрет нумерации фактов из `scriptwriter.md` действует.
 
 - [ ] **Step 4: Убедиться, что всё зелёное**

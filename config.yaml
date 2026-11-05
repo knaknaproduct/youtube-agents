@@ -28,3 +28,11 @@ render:
   cover_outline_px: 7
 drawing_font: Neucha
 drawing_font_file: Neucha-Regular.ttf
+formats:
+  stickman-joke: &stickman
+    max_scene_sec: 8
+    pause_sec: 0.3
+    graphics: true
+    style: {font: Neucha, font_file: Neucha-Regular.ttf, accent: E0A92E,
+            background: F5EFE0, text: 1B1712, muted: 8A7652}
+  stickman-mystery: *stickman

@@ -18,6 +18,21 @@ def load_config(path: str = "config.yaml") -> dict:
         return yaml.safe_load(f)
 
 
+def effective_config(config: dict, tl: dict) -> dict:
+    """Настройки запуска: формат из timeline.json заменяет свои значения."""
+    name = tl.get("format")
+    if not name:
+        return config
+    formats = config.get("formats") or {}
+    if name not in formats:
+        raise ValueError(f"неизвестный формат: {name}")
+    return {**config, **formats[name]}
+
+
+def effective_style(style: dict, config: dict) -> dict:
+    return {**style, **(config.get("style") or {})}
+
+
 def retry(fn: Callable[[], T], attempts: int = 3, delay_sec: float = 1.0,
           no_retry: tuple = ()) -> T:
     """Вызывает fn до `attempts` раз; после последней неудачи бросает её ошибку.

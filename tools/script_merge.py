@@ -46,7 +46,7 @@ def _script_text(chapters: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def merge_chapters(run_dir: Path, channel: str, target_sec: int) -> dict:
+def merge_chapters(run_dir: Path, channel: str, target_sec: int, fmt: str | None = None) -> dict:
     run_dir = Path(run_dir)
     chapters = _read_chapters(run_dir)
     previous = load_timeline(run_dir) if (run_dir / "timeline.json").exists() else {}
@@ -56,6 +56,9 @@ def merge_chapters(run_dir: Path, channel: str, target_sec: int) -> dict:
             if scene["id"] in old_scenes:
                 _keep_chosen(scene, old_scenes[scene["id"]])
     tl = {"channel": channel, "target_sec": target_sec, "music": previous.get("music") or [], "chapters": chapters}
+    fmt = fmt or previous.get("format")
+    if fmt:
+        tl["format"] = fmt
     save_timeline(run_dir, tl)
     (run_dir / "script.md").write_text(_script_text(chapters), "utf-8")
     return tl
@@ -66,9 +69,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--run", required=True)
     ap.add_argument("--channel", required=True)
     ap.add_argument("--target-sec", type=int, default=1200)
+    ap.add_argument("--format", help="формат ролика, например stickman-joke")
     args = ap.parse_args(argv)
     try:
-        tl = merge_chapters(Path(args.run), args.channel, args.target_sec)
+        tl = merge_chapters(Path(args.run), args.channel, args.target_sec, args.format)
     except (OSError, RuntimeError, KeyError) as e:
         print(f"Не удалось собрать сценарий: {e}", file=sys.stderr)
         return 2

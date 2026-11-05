@@ -13,7 +13,7 @@ from pathlib import Path
 
 from tools.audio_mix import mix_audio
 from tools.channels import load_style
-from tools.common import iter_scenes, load_config, load_timeline, write_status
+from tools.common import effective_config, effective_style, iter_scenes, load_config, load_timeline, write_status
 from tools.licenses import parse_licenses
 from tools.probe import ffmpeg_has_subtitles
 from tools.timing import frame_sec, scene_segments
@@ -303,6 +303,7 @@ def _join(chapters: list[Path], tl: dict, run_dir: Path, config: dict) -> Path:
 def render(run_dir: Path, config: dict, licenses_path: Path = DEFAULT_LICENSES) -> Path:
     run_dir = Path(run_dir)
     tl = load_timeline(run_dir)
+    config = effective_config(config, tl)
     try:
         problems = _problems(tl, run_dir, config, Path(licenses_path))
     except ValueError as e:
@@ -314,7 +315,7 @@ def render(run_dir: Path, config: dict, licenses_path: Path = DEFAULT_LICENSES) 
             raise _fail(run_dir, NO_LIBASS)
     except OSError as e:
         raise _fail(run_dir, f"ffmpeg не найден: {e}")
-    style = load_style(tl["channel"])
+    style = effective_style(load_style(tl["channel"]), config)
     try:
         chapters = [render_chapter(ch, run_dir, config, style) for ch in tl["chapters"]]
         out = _join(chapters, tl, run_dir, config)

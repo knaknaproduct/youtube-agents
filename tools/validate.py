@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from tools.common import iter_scenes, load_config, load_timeline
+from tools.common import effective_config, iter_scenes, load_config, load_timeline
 from tools.licenses import check_music, parse_licenses
 from tools.probe import clip_duration, probe_video, stream_seconds
 from tools.timing import estimate_sec
@@ -20,6 +20,11 @@ LONG_VIDEO_SEC = 600
 LONG_MIN_CHAPTERS, LONG_MAX_CHAPTERS = 6, 10
 MIN_CHAPTERS = 3
 MAX_AV_DIFF_SEC = 0.1
+
+
+def allowed_visuals(config: dict) -> tuple[str, ...]:
+    """Типы кадров в запуске с форматом."""
+    return ("drawing", "map", "chart", "timeline") if config.get("graphics") else ("drawing",)
 
 
 def validate_topics(data: dict) -> list[str]:
@@ -78,6 +83,8 @@ def _script(tl: dict, cfg: dict) -> list[str]:
         vtype = (sc.get("visual") or {}).get("type")
         if vtype not in VISUAL_TYPES:
             errs.append(f"scene {sid}: неизвестный visual.type {vtype!r}")
+        elif tl.get("format") and vtype not in allowed_visuals(cfg):
+            errs.append(f"scene {sid}: кадр {vtype} не разрешён форматом {tl['format']}")
     lo, hi = duration_limits(tl, cfg)
     if not lo <= total <= hi:
         errs.append(f"script: оценка {total:.0f} с вне границ {lo:.0f}–{hi:.0f} с")
@@ -153,7 +160,7 @@ def validate(tl: dict, stage: str, durations: dict[str, float] | None = None,
              licenses: dict | None = None, config: dict | None = None, sources: str = "") -> list[str]:
     if stage not in STAGES:
         raise ValueError(f"unknown stage: {stage}")
-    cfg = config if config is not None else load_config()
+    cfg = effective_config(config if config is not None else load_config(), tl)
     if stage == "script":
         return _script(tl, cfg)
     if stage == "visuals":

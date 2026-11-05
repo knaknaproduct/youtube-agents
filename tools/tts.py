@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Protocol
 
 from tools.common import (
-    iter_scenes, load_config, load_timeline, retry, save_timeline, write_status,
+    effective_config, iter_scenes, load_config, load_timeline, retry, save_timeline, write_status,
 )
 from tools.timing import build_srt, compute_timings
 
@@ -79,6 +79,7 @@ def synthesize_scenes(run_dir: Path, provider: TTSProvider, config: dict) -> Non
     run_dir = Path(run_dir)
     try:
         tl = load_timeline(run_dir)
+        config = effective_config(config, tl)
         voice = pick_voice(config)
         delay = config.get("retry_delay_sec", 1.0)
         for scene in iter_scenes(tl):

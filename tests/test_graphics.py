@@ -247,3 +247,37 @@ def test_failed_drawing_keeps_finished_ones(tmp_path, fake_drawing, monkeypatch)
     monkeypatch.setattr(graphics, "render_drawing", ok)
     render_run(run, _cfg())
     assert fake_drawing == ["drawing_1-1.png", "drawing_1-2.png"]
+
+
+def _map_run(tmp_path, fmt=None):
+    run = tmp_path / "run"
+    (run / "assets" / "graphics").mkdir(parents=True)
+    tl = {"channel": "history", "chapters": [{"id": 1, "title": "Глава", "scenes": [
+        {"id": "1-1", "voiceover": " ".join(["слово"] * 10), "visual": {"type": "map", "spec": {"title": "Карта"}}}]}]}
+    if fmt:
+        tl["format"] = fmt
+    (run / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), "utf-8")
+    return run
+
+
+@pytest.fixture
+def fake_map(monkeypatch):
+    seen = {}
+
+    def draw(spec, style, sec, out):
+        seen.update(accent=style["accent"])
+        out.write_bytes(b"clip")
+
+    monkeypatch.setitem(graphics.RENDERERS, "map", draw)
+    monkeypatch.setattr(graphics, "render_card",
+                        lambda title, number, style, sec, out: (seen.update(card=style["accent"]), out.write_bytes(b"c")))
+    return seen
+
+
+def _format_config():
+    return {**_cfg(), "formats": {"stickman-joke": {"style": {"accent": "E0A92E"}}}}
+
+
+def test_card_and_map_take_format_colors(tmp_path, fake_map):
+    render_run(_map_run(tmp_path, "stickman-joke"), _format_config())
+    assert fake_map["accent"] == "E0A92E" and fake_map["card"] == "E0A92E"

@@ -72,3 +72,24 @@ def test_merge_names_broken_file(tmp_path):
 def test_merge_without_chapters_fails(tmp_path):
     with pytest.raises(RuntimeError, match="нет глав"):
         merge_chapters(tmp_path, "science", 1200)
+
+
+def test_no_format_field_without_format(tmp_path):
+    _write(tmp_path, _chapter(1))
+    assert "format" not in merge_chapters(tmp_path, "history", 1200)
+
+
+def test_format_is_written(tmp_path):
+    _write(tmp_path, _chapter(1))
+    assert merge_chapters(tmp_path, "history", 1200, "stickman-joke")["format"] == "stickman-joke"
+
+
+def test_second_merge_keeps_format_and_drawing(tmp_path):
+    _write(tmp_path, _chapter(1, query="герой"))
+    merge_chapters(tmp_path, "history", 1200, "stickman-joke")
+    tl = load_timeline(tmp_path)
+    tl["chapters"][0]["scenes"][0]["visual"] = {"type": "drawing", "query": "герой", "spec": {"background": "wall"}}
+    save_timeline(tmp_path, tl)
+    again = merge_chapters(tmp_path, "history", 1200)
+    assert again["format"] == "stickman-joke"
+    assert again["chapters"][0]["scenes"][0]["visual"]["spec"] == {"background": "wall"}

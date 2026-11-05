@@ -6,7 +6,7 @@ import pytest
 
 from tests.helpers import make_clip, needs_ffmpeg, scene, stock_visual, timeline
 from tools.common import iter_scenes, load_config
-from tools.validate import check_final, duration_limits, validate, validate_topics
+from tools.validate import allowed_visuals, check_final, duration_limits, validate, validate_topics
 
 cfg = load_config()
 
@@ -247,3 +247,49 @@ def test_final_rejects_audio_shorter_than_video(tmp_path):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-f", "lavfi", "-i",
                     "anullsrc=r=44100:cl=stereo:d=1", "-c:v", "copy", "-c:a", "aac", str(out)], check=True)
     assert any("расход" in e for e in check_final(out, cfg, {"target_sec": 2}))
+
+
+def test_allowed_visuals_follow_the_switch():
+    assert allowed_visuals({"graphics": True}) == ("drawing", "map", "chart", "timeline")
+    assert allowed_visuals({"graphics": False}) == ("drawing",)
+
+
+def _format_timeline(vtype="drawing", text="Короткая реплика про налог на репу и сборщика"):
+    tl = timeline(chapters=6)
+    tl["format"] = "stickman-joke"
+    tl["target_sec"] = 60
+    for sc in iter_scenes(tl):
+        sc["voiceover"] = text
+        sc["visual"] = {"type": vtype, "query": "герой", "spec": {"background": "plain"}}
+    return tl
+
+
+def _format_cfg(graphics=True):
+    return {**cfg, "formats": {"stickman-joke": {"max_scene_sec": 8, "pause_sec": 0.3, "graphics": graphics}}}
+
+
+def _type_errors(errs):
+    return [e for e in errs if "формат" in e]
+
+
+def test_format_rejects_long_scene():
+    tl = _format_timeline(text=" ".join(["слово"] * 24))
+    assert any("больше 8" in e for e in validate(tl, "script", config=_format_cfg()))
+
+
+def test_format_rejects_stock_scene():
+    assert _type_errors(validate(_format_timeline("stock"), "script", config=_format_cfg()))
+
+
+def test_format_rejects_map_when_graphics_off():
+    assert _type_errors(validate(_format_timeline("map"), "script", config=_format_cfg(False)))
+
+
+def test_format_accepts_map_when_graphics_on():
+    assert not _type_errors(validate(_format_timeline("map"), "script", config=_format_cfg(True)))
+
+
+def test_format_drawing_needs_spec():
+    tl = _format_timeline()
+    iter_scenes(tl)[0]["visual"].pop("spec")
+    assert any("visual.spec" in e for e in validate(tl, "visuals", config=_format_cfg()))

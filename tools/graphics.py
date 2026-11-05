@@ -19,7 +19,7 @@ from matplotlib.patches import Rectangle
 from matplotlib.ticker import FuncFormatter
 
 from tools.channels import FONT_DIR, load_style
-from tools.common import find_scene, iter_scenes, load_config, load_timeline, save_timeline, write_status
+from tools.common import effective_config, effective_style, find_scene, iter_scenes, load_config, load_timeline, save_timeline, write_status
 from tools.drawing import library_digest, render_drawing
 from tools.geo import GEO_FILE, largest_ring, load_countries, ring_box
 
@@ -245,10 +245,11 @@ def render_run(run_dir: Path, config: dict) -> list[Path]:
     run_dir = Path(run_dir)
     folder = run_dir / "assets" / "graphics"
     state_path = folder / STATE_FILE
-    r = config["render"]
     try:
         tl = load_timeline(run_dir)
-        style = load_style(tl["channel"])
+        config = effective_config(config, tl)
+        r = config["render"]
+        style = effective_style(load_style(tl["channel"]), config)
         state = json.loads(state_path.read_text("utf-8")) if state_path.exists() else {}
         folder.mkdir(parents=True, exist_ok=True)
         drawn: list[Path] = []

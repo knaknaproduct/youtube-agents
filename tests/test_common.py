@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from tools.common import find_scene, iter_scenes, load_config, load_timeline, retry, save_timeline, write_status
+from tools.common import effective_config, effective_style, find_scene, iter_scenes, load_config, load_timeline, retry, save_timeline, write_status
 
 
 def always_fails():
@@ -75,3 +75,28 @@ def test_find_scene_reports_known_ids():
     assert find_scene(TL, "2-1") is TL["chapters"][1]["scenes"][0]
     with pytest.raises(RuntimeError, match="1-1, 1-2, 2-1"):
         find_scene(TL, "9-9")
+
+
+FORMAT_CFG = {"pause_sec": 0.3, "max_scene_sec": 15,
+              "formats": {"stickman-joke": {"max_scene_sec": 8, "pause_sec": 0.2, "graphics": True,
+                                            "style": {"accent": "E0A92E"}}}}
+
+
+def test_format_overrides_numbers_without_touching_source():
+    got = effective_config(FORMAT_CFG, {"format": "stickman-joke"})
+    assert got["max_scene_sec"] == 8 and got["pause_sec"] == 0.2 and FORMAT_CFG["max_scene_sec"] == 15
+
+
+def test_no_format_returns_config_as_is():
+    assert effective_config(FORMAT_CFG, {}) == FORMAT_CFG
+
+
+def test_unknown_format_is_an_error():
+    with pytest.raises(ValueError, match="stickman-x"):
+        effective_config(FORMAT_CFG, {"format": "stickman-x"})
+
+
+def test_format_style_replaces_only_its_keys():
+    cfg = effective_config(FORMAT_CFG, {"format": "stickman-joke"})
+    assert effective_style({"accent": "000000", "text": "FFFFFF"}, cfg) == {"accent": "E0A92E", "text": "FFFFFF"}
+    assert effective_style({"accent": "000000"}, FORMAT_CFG) == {"accent": "000000"}
