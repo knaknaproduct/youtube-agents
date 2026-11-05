@@ -53,3 +53,12 @@ def test_cover_requires_title(tmp_path):
 def test_cover_unknown_scene(tmp_path):
     with pytest.raises(RuntimeError, match="9-9"):
         make_cover(_run(tmp_path), cfg, "Заголовок", scene_id="9-9")
+
+
+@needs_ffmpeg
+def test_cover_works_with_drawing_when_no_stock(tmp_path):
+    image = tmp_path / "d.png"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=800x500",
+                    "-frames:v", "1", str(image)], check=True)
+    out = make_cover(_run(tmp_path, {"type": "drawing", "path": str(image), "spec": {}}), cfg, "Заголовок")
+    assert probe_video(out)["width"] == 1280

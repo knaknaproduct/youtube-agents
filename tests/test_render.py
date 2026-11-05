@@ -217,3 +217,20 @@ def test_final_mixes_licensed_music(run, tmp_path):
     save_timeline(run, tl)
     out = render(run, cfg, licenses_path=run / "LICENSES.md")
     assert (run / "chapters" / "mix.wav").exists() and probe_video(out)["has_audio"]
+
+
+def _drawing_chapter(run, spec=None):
+    chapter = _chapter(run)
+    chapter["scenes"][0]["visual"] = {"type": "drawing", "path": "assets/graphics/d.png", "spec": spec or {"a": 1}}
+    return chapter
+
+
+def test_drawing_is_shown_as_still_with_camera_move(run):
+    cmd = build_chapter_cmd(_drawing_chapter(run), run, cfg, run / "a.ass", run / "o.mp4")
+    assert "-loop" in cmd and "zoompan" in " ".join(cmd)
+
+
+def test_fingerprint_changes_with_drawing_spec(run):
+    style = load_style("science")
+    assert (chapter_fingerprint(_drawing_chapter(run, {"a": 1}), run, cfg, style)
+            != chapter_fingerprint(_drawing_chapter(run, {"a": 2}), run, cfg, style))

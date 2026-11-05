@@ -20,6 +20,7 @@ from tools.timing import frame_sec, scene_segments
 from tools.validate import validate as validate_stage
 
 DEFAULT_LICENSES = Path("assets/music/LICENSES.md")
+STILL_TYPES = ("archive", "drawing")  # неподвижные картинки с наездом камеры
 MOTION_SCALE = 2  # zoompan считает целыми пикселями: запас размера убирает дрожание
 SAMPLE_RATE = 48000
 NO_LIBASS = ("ваш ffmpeg собран без субтитров (нет фильтра subtitles, нужна libass). "
@@ -103,7 +104,7 @@ def build_chapter_cmd(chapter: dict, run_dir: Path, config: dict, ass_path: Path
     filters = []
     for i, (visual, sec) in enumerate(zip(visuals, lens)):
         path = str(_resolve(run_dir, visual["path"]))
-        if visual["type"] == "archive":
+        if visual["type"] in STILL_TYPES:
             cmd += ["-loop", "1", "-framerate", str(fps), "-t", _num(sec), "-i", path]
             filters.append(
                 f"[{i}:v]scale={MOTION_SCALE * w}:{MOTION_SCALE * h}:force_original_aspect_ratio=increase,"

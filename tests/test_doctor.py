@@ -19,6 +19,7 @@ def all_ok(monkeypatch, tmp_path):
     monkeypatch.setattr(d, "_importable", lambda name: True)
     monkeypatch.setattr(d.shutil, "which", lambda name: f"/opt/homebrew/bin/{name}")
     monkeypatch.setattr(d, "ffmpeg_has_subtitles", lambda: True)
+    monkeypatch.setattr(d, "chrome_path", lambda: tmp_path / "chrome")
     monkeypatch.setenv("PIXABAY_API_KEY", SECRET)
     monkeypatch.setattr(d, "FONT_DIR", tmp_path / "fonts")
     (tmp_path / "fonts").mkdir()
@@ -37,7 +38,7 @@ def all_ok(monkeypatch, tmp_path):
 def test_all_ok_exit_0_and_key_value_never_printed(all_ok, capsys):
     assert d.main() == 0
     out = capsys.readouterr().out
-    assert "❌" not in out and out.count("✅") == 12
+    assert "❌" not in out and out.count("✅") == 14
     assert "найден" in out and SECRET not in out
 
 
@@ -125,3 +126,15 @@ def test_doctor_reports_missing_channel_file(all_ok, capsys):
     (all_ok / "channels" / "science" / "brand.md").unlink()
     assert d.main() == 1
     assert "science" in capsys.readouterr().out
+
+
+def test_doctor_reports_missing_chrome(all_ok, monkeypatch, capsys):
+    monkeypatch.setattr(d, "chrome_path", lambda: None)
+    assert d.main() == 1
+    assert "Chrome" in capsys.readouterr().out
+
+
+def test_doctor_reports_missing_drawing_font(all_ok, capsys):
+    (all_ok / "config.yaml").write_text("drawing_font_file: hand.ttf\n", "utf-8")
+    assert d.main() == 1
+    assert "hand.ttf" in capsys.readouterr().out

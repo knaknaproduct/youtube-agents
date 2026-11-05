@@ -2,8 +2,10 @@
 import xml.etree.ElementTree as ET
 
 import pytest
+from PIL import Image
 
-from tools.drawing import compile_svg, library_digest
+import tools.drawing as drawing
+from tools.drawing import chrome_path, compile_svg, library_digest, render_png
 
 SPEC = {"background": "plain", "items": [
     {"kind": "hero", "x": 500, "y": 900, "scale": 1, "mood": "shock"},
@@ -59,3 +61,29 @@ def test_library_digest_changes_with_prop(tmp_path):
     first = library_digest(tmp_path)
     p.write_text("b", "utf-8")
     assert library_digest(tmp_path) != first
+
+
+needs_chrome = pytest.mark.skipif(chrome_path() is None, reason="нет Chrome")
+
+
+@needs_chrome
+def test_png_is_full_frame_in_folder_with_awkward_name(tmp_path):
+    out = tmp_path / "Папка с пробелом и 'апострофом" / "a.png"
+    render_png('<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"/>', out)
+    assert Image.open(out).size == (1920, 1080)
+
+
+def test_empty_chrome_output_is_an_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(drawing, "_run_chrome", lambda svg, out: out.write_bytes(b""))
+    with pytest.raises(RuntimeError):
+        render_png("<svg/>", tmp_path / "a.png", attempts=1)
+    assert not (tmp_path / "a.png").exists()
+
+
+def test_failed_redraw_keeps_previous_picture(tmp_path, monkeypatch):
+    out = tmp_path / "a.png"
+    out.write_bytes(b"old")
+    monkeypatch.setattr(drawing, "_run_chrome", lambda svg, part: part.write_bytes(b""))
+    with pytest.raises(RuntimeError):
+        render_png("<svg/>", out, attempts=1)
+    assert out.read_bytes() == b"old"

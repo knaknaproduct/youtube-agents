@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from tools.channels import CHANNELS, FONT_DIR
+from tools.drawing import chrome_path
 from tools.env import read_dotenv_key
 from tools.probe import ffmpeg_has_subtitles
 
@@ -104,6 +105,23 @@ def check_channels() -> Check:
     return Check(True, "каналы и шрифты")
 
 
+def check_chrome() -> Check:
+    if chrome_path():
+        return Check(True, "Chrome для рисованных кадров")
+    return Check(False, "Chrome: не найден", "установите браузер Google Chrome")
+
+
+def check_drawing_font() -> Check:
+    try:
+        import yaml
+        font = (yaml.safe_load(Path("config.yaml").read_text("utf-8")) or {}).get("drawing_font_file")
+    except Exception:
+        return Check(True, "шрифт рисунков: проверка пропущена, см. строку про config.yaml")
+    if not font or (FONT_DIR / font).is_file():
+        return Check(True, "шрифт рисунков")
+    return Check(False, f"шрифт рисунков: нет {font} в {FONT_DIR}", "установите шрифт, ссылка в assets/drawing/LICENSES.md")
+
+
 def _min_free_gb() -> float:
     """Порог из config.yaml; если файл испорчен, об этом отдельно скажет check_config."""
     try:
@@ -157,6 +175,8 @@ def run_checks() -> list[Check]:
         check_config(),
         check_geo(),
         check_channels(),
+        check_chrome(),
+        check_drawing_font(),
         check_disk(),
     ]
 

@@ -3,11 +3,16 @@ from __future__ import annotations
 
 import hashlib
 import random
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 FRAME_W, FRAME_H = 1920, 1080
 LIBRARY = Path("assets/drawing")
+CHROME_APP = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+CHROME_TIMEOUT_SEC = 120
 INK = "#1b1712"
 PAPER = "#f5efe0"
 SCARF = "#e0a92e"
@@ -261,3 +266,51 @@ def library_digest(root: Path = LIBRARY) -> str:
         h.update(path.relative_to(root).as_posix().encode("utf-8"))
         h.update(path.read_bytes())
     return h.hexdigest()
+
+
+def chrome_path() -> Path | None:
+    if CHROME_APP.is_file():
+        return CHROME_APP
+    found = shutil.which("google-chrome") or shutil.which("chromium")
+    return Path(found) if found else None
+
+
+def _run_chrome(svg: str, out: Path) -> None:
+    chrome = chrome_path()
+    if chrome is None:
+        raise RuntimeError("нет Chrome: установите браузер Google Chrome")
+    with tempfile.TemporaryDirectory() as tmp:  # свой профиль не мешает открытому браузеру
+        page = Path(tmp) / "frame.svg"
+        page.write_text(svg, "utf-8")
+        subprocess.run(
+            [str(chrome), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
+             f"--window-size={FRAME_W},{FRAME_H}", f"--user-data-dir={tmp}/profile",
+             f"--screenshot={out}", page.as_uri()],
+            check=True, capture_output=True, timeout=CHROME_TIMEOUT_SEC)
+
+
+def render_png(svg: str, out: Path, attempts: int = 3) -> Path:
+    """Картинка заменяет старую только целиком: сбой не оставляет пустой файл."""
+    from tools.common import retry  # не наверху: tools.doctor работает и до установки пакетов
+
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    part = out.with_name(f"{out.stem}.part.png")
+
+    def attempt() -> None:
+        part.unlink(missing_ok=True)
+        _run_chrome(svg, part)
+        if not part.is_file() or part.stat().st_size == 0:
+            raise RuntimeError("Chrome не создал картинку")
+
+    try:
+        retry(attempt, attempts=attempts)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+        part.unlink(missing_ok=True)
+        raise RuntimeError(f"кадр {out.name}: {e}") from e
+    part.replace(out)
+    return out
+
+
+def render_drawing(spec: dict, font: str, out: Path) -> Path:
+    return render_png(compile_svg(spec, font), out)

@@ -20,6 +20,7 @@ from matplotlib.ticker import FuncFormatter
 
 from tools.channels import FONT_DIR, load_style
 from tools.common import find_scene, iter_scenes, load_config, load_timeline, save_timeline, write_status
+from tools.drawing import library_digest, render_drawing
 from tools.geo import GEO_FILE, largest_ring, load_countries, ring_box
 
 WIDTH, HEIGHT, FPS = 1920, 1080, 30
@@ -268,9 +269,18 @@ def render_run(run_dir: Path, config: dict) -> list[Path]:
                 render_card(chapter["title"], number, style, card_sec, folder / name)
                 done(name, digest)
         graphic_sec = float(r["graphic_sec"])
+        library = library_digest()
         for scene in iter_scenes(tl):
             visual = scene["visual"]
             kind = visual["type"]
+            if kind == "drawing":
+                name = f"drawing_{scene['id']}.png"
+                digest = _digest(visual["spec"], config["drawing_font"], library)
+                if not fresh(name, digest):
+                    render_drawing(visual["spec"], config["drawing_font"], folder / name)
+                    done(name, digest)
+                visual.update(path=f"assets/graphics/{name}", source="generated")
+                continue
             if kind not in RENDERERS:
                 continue
             name = f"{kind}_{scene['id']}.mp4"
@@ -302,7 +312,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Заставки, карты, графики и таймлайны запуска")
     ap.add_argument("--run", required=True)
     ap.add_argument("--set", metavar="SCENE", help="назначить сцене графику вместо рисования")
-    ap.add_argument("--type", choices=sorted(RENDERERS), help="с --set: map, chart или timeline")
+    ap.add_argument("--type", choices=sorted([*RENDERERS, "drawing"]), help="с --set: map, chart, timeline или drawing")
     ap.add_argument("--spec-file", help="с --set: JSON с параметрами рисунка")
     ap.add_argument("--data-source", default="", help="с --set: ссылка на источник данных из sources.md")
     args = ap.parse_args(argv)

@@ -183,3 +183,67 @@ def test_set_visual_reports_broken_spec_file(tmp_path, capsys):
     assert graphics.main(["--run", str(_run_dir(tmp_path)), "--set", "1-2", "--type", "map",
                           "--spec-file", str(spec_file)]) == 2
     assert "spec" in capsys.readouterr().err
+
+
+def _drawing_run(tmp_path, scenes=("1-1",)):
+    run = tmp_path / "run"
+    (run / "assets" / "graphics").mkdir(parents=True)
+    tl = {"channel": "history", "chapters": [{"id": 1, "title": "Глава", "scenes": [
+        {"id": s, "voiceover": "Реплика", "visual": {"type": "drawing", "spec": {"background": "plain", "n": s}}}
+        for s in scenes]}]}
+    (run / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), "utf-8")
+    return run
+
+
+@pytest.fixture
+def fake_drawing(monkeypatch):
+    calls = []
+
+    def draw(spec, font, out):
+        calls.append(out.name)
+        out.write_bytes(b"png")
+        return out
+
+    monkeypatch.setattr(graphics, "render_card", lambda *a: a[-1].write_bytes(b"card"))
+    monkeypatch.setattr(graphics, "render_drawing", draw)
+    return calls
+
+
+def test_render_run_draws_png_and_records_path(tmp_path, fake_drawing):
+    run = _drawing_run(tmp_path)
+    render_run(run, _cfg())
+    visual = load_timeline(run)["chapters"][0]["scenes"][0]["visual"]
+    assert visual["path"] == "assets/graphics/drawing_1-1.png" and visual["source"] == "generated"
+    assert (run / visual["path"]).exists()
+
+
+def test_render_run_keeps_unchanged_drawing(tmp_path, fake_drawing):
+    run = _drawing_run(tmp_path)
+    render_run(run, _cfg())
+    render_run(run, _cfg())
+    assert fake_drawing == ["drawing_1-1.png"]
+
+
+def test_library_change_redraws(tmp_path, fake_drawing, monkeypatch):
+    run = _drawing_run(tmp_path)
+    render_run(run, _cfg())
+    monkeypatch.setattr(graphics, "library_digest", lambda: "другая библиотека")
+    render_run(run, _cfg())
+    assert len(fake_drawing) == 2
+
+
+def test_failed_drawing_keeps_finished_ones(tmp_path, fake_drawing, monkeypatch):
+    run = _drawing_run(tmp_path, ("1-1", "1-2"))
+    ok = graphics.render_drawing
+
+    def broken(spec, font, out):
+        if out.name == "drawing_1-2.png":
+            raise RuntimeError("Chrome упал")
+        return ok(spec, font, out)
+
+    monkeypatch.setattr(graphics, "render_drawing", broken)
+    with pytest.raises(RuntimeError):
+        render_run(run, _cfg())
+    monkeypatch.setattr(graphics, "render_drawing", ok)
+    render_run(run, _cfg())
+    assert fake_drawing == ["drawing_1-1.png", "drawing_1-2.png"]

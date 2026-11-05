@@ -12,7 +12,7 @@ from tools.channels import load_style
 from tools.common import find_scene, iter_scenes, load_config, load_timeline
 from tools.probe import clip_duration, ffmpeg_has_subtitles
 from tools.render import (
-    ASS_EVENT_FORMAT, ASS_STYLE_FORMAT, NO_LIBASS, _ass_color, _ass_style, _esc_filter_value, _resolve,
+    ASS_EVENT_FORMAT, ASS_STYLE_FORMAT, NO_LIBASS, STILL_TYPES, _ass_color, _ass_style, _esc_filter_value, _resolve,
     accent_last_word,
 )
 
@@ -38,9 +38,9 @@ def _pick_scene(tl: dict, scene_id: str | None) -> dict:
     if scene_id:
         return find_scene(tl, scene_id)
     for scene in iter_scenes(tl):
-        if scene["visual"]["type"] in ("stock", "archive"):
+        if scene["visual"]["type"] in ("stock", *STILL_TYPES):
             return scene
-    raise RuntimeError("нет сцены со стоковым или архивным кадром: укажите --scene")
+    raise RuntimeError("нет сцены с видео, фото или рисунком: укажите --scene")
 
 
 def make_cover(run_dir: Path, config: dict, title: str, scene_id: str | None = None,
@@ -55,7 +55,7 @@ def make_cover(run_dir: Path, config: dict, title: str, scene_id: str | None = N
         raise RuntimeError(NO_LIBASS)
     style = load_style(tl["channel"])
     source = _resolve(run_dir, scene["visual"]["path"])
-    seek = [] if scene["visual"]["type"] == "archive" else ["-ss", str(min(at_sec, clip_duration(source) / 2))]
+    seek = [] if scene["visual"]["type"] in STILL_TYPES else ["-ss", str(min(at_sec, clip_duration(source) / 2))]
     r = config["render"]
     w, h = int(r["cover_width"]), int(r["cover_height"])
     out = Path(out) if out else run_dir / "cover.jpg"

@@ -13,7 +13,7 @@ from tools.timing import estimate_sec
 
 STAGES = ("script", "visuals", "tts", "render")
 FILE_TYPES = ("stock", "archive")
-GENERATED_TYPES = ("map", "chart", "timeline")
+GENERATED_TYPES = ("map", "chart", "timeline", "drawing")
 SOURCED_TYPES = ("chart", "timeline")
 VISUAL_TYPES = FILE_TYPES + GENERATED_TYPES
 LONG_VIDEO_SEC = 600
