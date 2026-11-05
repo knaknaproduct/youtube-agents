@@ -77,7 +77,7 @@ def timeline(chapters: int = 3, scenes_per_chapter: int = 1, target_sec: int = 1
         scenes = []
         for i in range(1, scenes_per_chapter + 1):
             n += 1
-            scenes.append(scene(f"{c}-{i}", " ".join(["слово"] * 25), **stock_visual(n)))
+            scenes.append(scene(f"{c}-{i}", " ".join(["слово"] * 20), **stock_visual(n)))
         out.append({"id": c, "title": f"Глава {c}", "scenes": scenes})
     return {"channel": "science", "target_sec": target_sec, "music": [], "chapters": out, **extra}
 

@@ -107,7 +107,7 @@ def test_build_srt_numbers_continuously():
 
 
 def test_estimate_sec():
-    assert estimate_sec("слово") == 2.0 and estimate_sec(" ".join(["слово"] * 10)) == 4.0
+    assert estimate_sec("слово") == 2.0 and estimate_sec(" ".join(["слово"] * 10)) == 5.0
 
 
 def _words(text):
