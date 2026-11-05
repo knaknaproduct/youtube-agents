@@ -1,0 +1,127 @@
+"""Проверка установки: python3 -m tools.doctor (из корня проекта).
+
+Импортирует только стандартную библиотеку и модули tools без внешних зависимостей,
+чтобы работать даже до `pip install -r requirements.txt`.
+"""
+from __future__ import annotations
+
+import importlib.util
+import os
+import shutil
+import sys
+from pathlib import Path
+from typing import NamedTuple
+
+from tools.env import read_dotenv_key
+from tools.probe import ffmpeg_has_subtitles
+
+PY_VERSION = tuple(sys.version_info[:3])
+MIN_PY = (3, 9)
+
+VENV_HINT = ("активируйте окружение: source .venv/bin/activate, "
+             "затем pip install -r requirements.txt (см. README, «Установка»)")
+FFMPEG_HINT = ("brew install ffmpeg-full и добавьте в ~/.zprofile строку "
+               "export PATH=\"$(brew --prefix ffmpeg-full)/bin:$PATH\", "
+               "потом откройте новое окно терминала (см. README, «Установка»)")
+
+
+class Check(NamedTuple):
+    ok: bool
+    label: str
+    hint: str = ""
+
+
+def _importable(name: str) -> bool:
+    return importlib.util.find_spec(name) is not None
+
+
+def check_python() -> Check:
+    v = ".".join(str(x) for x in PY_VERSION)
+    if tuple(PY_VERSION[:2]) >= MIN_PY:
+        return Check(True, f"Python {v}")
+    return Check(False, f"Python {v} (нужен 3.9 или новее)",
+                 "brew install python, затем пересоздайте окружение: python3 -m venv .venv")
+
+
+def check_module(module: str, label: str) -> Check:
+    if _importable(module):
+        return Check(True, label)
+    return Check(False, f"{label}: не установлен", VENV_HINT)
+
+
+def check_binary(name: str) -> Check:
+    path = shutil.which(name)
+    if path:
+        return Check(True, f"{name}: {path}")
+    return Check(False, f"{name}: не найден", FFMPEG_HINT)
+
+
+def check_subtitles() -> Check:
+    label = "ffmpeg умеет субтитры (фильтр subtitles)"
+    try:
+        ok = ffmpeg_has_subtitles()
+    except OSError:
+        return Check(False, f"{label}: ffmpeg не запускается", FFMPEG_HINT)
+    if ok:
+        return Check(True, label)
+    return Check(False, f"{label}: нет — обычный ffmpeg из Homebrew собран без libass", FFMPEG_HINT)
+
+
+def check_stock_key() -> Check:
+    for name in ("PIXABAY_API_KEY", "PEXELS_API_KEY"):
+        if os.environ.get(name, "").strip() or read_dotenv_key(name):
+            return Check(True, f"{name}: найден")
+    return Check(False, "PIXABAY_API_KEY: не найден",
+                 "скопируйте .env.example в .env и впишите строку PIXABAY_API_KEY=ваш_ключ "
+                 "(бесплатно на https://pixabay.com/api/docs/)")
+
+
+def check_config(path: str = "config.yaml") -> Check:
+    hint = "запускайте из корня проекта; если файл испорчен, верните его из git"
+    p = Path(path)
+    if not p.is_file():
+        return Check(False, f"config.yaml: не найден в {Path.cwd()}", hint)
+    try:
+        import yaml
+    except ImportError:
+        return Check(False, "config.yaml: не прочитать без PyYAML", VENV_HINT)
+    try:
+        data = yaml.safe_load(p.read_text("utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
+        return Check(False, f"config.yaml: ошибка чтения ({type(e).__name__})", hint)
+    if not isinstance(data, dict):
+        return Check(False, "config.yaml: неверный формат", hint)
+    return Check(True, "config.yaml читается")
+
+
+def run_checks() -> list[Check]:
+    return [
+        check_python(),
+        check_module("yaml", "PyYAML"),
+        check_module("edge_tts", "edge-tts"),
+        check_binary("ffmpeg"),
+        check_binary("ffprobe"),
+        check_subtitles(),
+        check_stock_key(),
+        check_config(),
+    ]
+
+
+def main() -> int:
+    checks = run_checks()
+    print("Проверка установки smm-agents:")
+    for c in checks:
+        print(f"{'✅' if c.ok else '❌'} {c.label}")
+        if not c.ok and c.hint:
+            print(f"   → {c.hint}")
+    bad = sum(not c.ok for c in checks)
+    print("Всё готово." if not bad else f"Проблем: {bad}. Исправьте пункты с ❌ и запустите проверку снова.")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:
+        pass
+    sys.exit(main())

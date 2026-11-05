@@ -1,0 +1,27 @@
+{
+  "total": 5,
+  "totalHits": 5,
+  "hits": [
+    {"id": 1001, "pageURL": "https://pixabay.com/videos/id-1001/", "type": "film", "duration": 12,
+     "user": "anna", "videos": {
+       "large": {"url": "https://cdn.pixabay.com/video/1001_large.mp4", "width": 3840, "height": 2160, "size": 90000000, "thumbnail": "https://cdn.pixabay.com/video/1001_large.jpg"},
+       "medium": {"url": "https://cdn.pixabay.com/video/1001_medium.mp4", "width": 1920, "height": 1080, "size": 20000000, "thumbnail": "https://cdn.pixabay.com/video/1001_medium.jpg"},
+       "small": {"url": "https://cdn.pixabay.com/video/1001_small.mp4", "width": 1280, "height": 720, "size": 9000000, "thumbnail": "https://cdn.pixabay.com/video/1001_small.jpg"}}},
+    {"id": 2002, "pageURL": "https://pixabay.com/videos/id-2002/", "type": "film", "duration": 9,
+     "user": "pavel", "videos": {
+       "large": {"url": "https://cdn.pixabay.com/video/2002_large.mp4", "width": 2160, "height": 3840, "size": 70000000, "thumbnail": "https://cdn.pixabay.com/video/2002_large.jpg"},
+       "medium": {"url": "https://cdn.pixabay.com/video/2002_medium.mp4", "width": 1080, "height": 1920, "size": 15000000, "thumbnail": "https://cdn.pixabay.com/video/2002_medium.jpg"},
+       "small": {"url": "https://cdn.pixabay.com/video/2002_small.mp4", "width": 720, "height": 1280, "size": 7000000, "thumbnail": "https://cdn.pixabay.com/video/2002_small.jpg"}}},
+    {"id": 3003, "pageURL": "https://pixabay.com/videos/id-3003/", "type": "film", "duration": 8,
+     "user": "olga", "videos": {
+       "large": {"url": "", "width": 0, "height": 0, "size": 0, "thumbnail": ""},
+       "medium": {"url": "https://cdn.pixabay.com/video/3003_medium.mp4", "width": 1920, "height": 1080, "size": 18000000, "thumbnail": "https://cdn.pixabay.com/video/3003_medium.jpg"},
+       "small": {"url": "https://cdn.pixabay.com/video/3003_small.mp4", "width": 1280, "height": 720, "size": 8000000, "thumbnail": "https://cdn.pixabay.com/video/3003_small.jpg"}}},
+    {"id": 4004, "pageURL": "https://pixabay.com/videos/id-4004/", "type": "film", "duration": 3,
+     "user": "ivan", "videos": {
+       "medium": {"url": "https://cdn.pixabay.com/video/4004_medium.mp4", "width": 1920, "height": 1080, "size": 5000000, "thumbnail": "https://cdn.pixabay.com/video/4004_medium.jpg"}}},
+    {"id": 5005, "pageURL": "https://pixabay.com/videos/id-5005/", "type": "film", "duration": 10,
+     "user": "maria", "videos": {
+       "large": {"url": "", "width": 0, "height": 0, "size": 0, "thumbnail": ""}}}
+  ]
+}

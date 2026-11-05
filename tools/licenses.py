@@ -1,0 +1,78 @@
+"""Music license records parsed from assets/music/LICENSES.md (pure module)."""
+from __future__ import annotations
+
+import re
+import unicodedata
+from pathlib import Path, PurePosixPath
+
+COLUMNS = ["file", "source", "url", "license", "attribution_required", "downloaded", "screenshot"]
+_SEP_CELL = re.compile(r"^:?-+:?$")
+_TRUE = {"yes", "да", "true", "1"}
+_FALSE = {"no", "нет", "false", "0"}
+
+
+def _nfc(name: str) -> str:
+    """macOS может хранить имена файлов в NFD (й = и + ˘): сравниваем в NFC."""
+    return unicodedata.normalize("NFC", name)
+
+
+def _parse_bool(value: str, where: str) -> bool:
+    v = value.strip().lower()
+    if v in _TRUE:
+        return True
+    if v in _FALSE:
+        return False
+    raise ValueError(f"{where}: attribution_required должно быть yes/да или no/нет, найдено {value!r}")
+
+
+def parse_licenses(md_path: Path) -> dict[str, dict]:
+    records: dict[str, dict] = {}
+    for lineno, line in enumerate(Path(md_path).read_text(encoding="utf-8").splitlines(), 1):
+        line = line.strip()
+        if not line.startswith("|"):
+            continue
+        body = line[1:]
+        if body.endswith("|") and not body.endswith("\\|"):
+            body = body[:-1]
+        cells = [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", body)]
+        if all(_SEP_CELL.match(c) for c in cells if c) and any(cells):
+            continue
+        if any("EXAMPLE" in c for c in cells):
+            continue
+        if cells[0].lower() == "file":
+            continue
+        where = f"{md_path}:{lineno}"
+        if len(cells) != len(COLUMNS):
+            raise ValueError(
+                f"{where}: ожидалось {len(COLUMNS)} колонок, найдено {len(cells)} "
+                "(символ '|' внутри ячейки пишите как \\|)"
+            )
+        rec = dict(zip(COLUMNS, cells))
+        for req in ("file", "url", "license"):
+            if not rec[req]:
+                raise ValueError(f"{where}: пустое поле '{req}'")
+        rec["attribution_required"] = _parse_bool(rec["attribution_required"], where)
+        rec["file"] = _nfc(rec["file"])
+        records[rec["file"]] = rec
+    return records
+
+
+def _track(tl: dict) -> str:
+    music = tl.get("music") or {}
+    f = music.get("file") or ""
+    return _nfc(PurePosixPath(f.replace("\\", "/")).name) if f else ""
+
+
+def check_music(tl: dict, records: dict) -> list[str]:
+    name = _track(tl)
+    if not name or name in records:
+        return []
+    return [f"Музыка '{name}': нет записи в assets/music/LICENSES.md — добавьте лицензию и скриншот"]
+
+
+def attribution_lines(tl: dict, records: dict) -> list[str]:
+    name = _track(tl)
+    rec = records.get(name) if name else None
+    if not rec or not rec.get("attribution_required"):
+        return []
+    return [f"Music: {name} ({rec['source']}, {rec['url']})"]

@@ -1,0 +1,51 @@
+"""Общие функции для инструментов SMM-агентов."""
+import json
+import time
+from pathlib import Path
+from typing import Callable, TypeVar
+
+import yaml
+
+T = TypeVar("T")
+
+VALID_STATES = ("done", "failed", "waiting_human")
+
+
+def load_config(path: str = "config.yaml") -> dict:
+    with open(path, encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def retry(fn: Callable[[], T], attempts: int = 3, delay_sec: float = 1.0,
+          no_retry: tuple = ()) -> T:
+    """Вызывает fn до `attempts` раз; после последней неудачи бросает её ошибку.
+    Ошибки типов из `no_retry` бросаются сразу, без повторов."""
+    for i in range(attempts):
+        try:
+            return fn()
+        except no_retry:
+            raise
+        except Exception:
+            if i == attempts - 1:
+                raise
+            time.sleep(delay_sec)
+    raise ValueError("attempts must be >= 1")
+
+
+def write_status(run_dir: Path, stage: str, state: str, detail: str = "") -> None:
+    if state not in VALID_STATES:
+        raise ValueError(f"invalid state: {state}")
+    path = Path(run_dir) / "status.json"
+    data = json.loads(path.read_text("utf-8")) if path.exists() else {}
+    data[stage] = {"state": state, "detail": detail}
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
+
+
+def load_timeline(run_dir: Path) -> dict:
+    return json.loads((Path(run_dir) / "timeline.json").read_text("utf-8"))
+
+
+def save_timeline(run_dir: Path, tl: dict) -> None:
+    (Path(run_dir) / "timeline.json").write_text(
+        json.dumps(tl, ensure_ascii=False, indent=2), "utf-8"
+    )
