@@ -1,7 +1,10 @@
-"""Pure functions for scene timings and SRT subtitles."""
+"""Pure functions for chapter and scene timings and SRT subtitles."""
+from __future__ import annotations
+
 import math
 import re
 
+from tools.common import iter_scenes
 from tools.numerals import with_digits
 
 WORDS_PER_CUE = 4
@@ -16,19 +19,48 @@ NO_CUE_END = {
 }
 
 
-def compute_timings(scenes: list[dict], pause_sec: float) -> list[dict]:
-    """Return copies of scenes with start/end added; pause only between scenes."""
-    out = []
-    t = 0.0
-    for i, scene in enumerate(scenes, start=1):
-        sec = (scene.get("audio") or {}).get("sec")
-        if sec is None:
-            raise ValueError(f"scene {scene.get('id', i)}: no audio.sec")
-        copy = dict(scene)
-        copy["start"] = round(t, 3)
-        copy["end"] = round(t + sec, 3)
-        out.append(copy)
-        t += sec + pause_sec
+def _frames(sec: float, fps: int) -> int:
+    return math.ceil(round(sec * fps, 6))
+
+
+def frame_sec(sec: float, fps: int) -> float:
+    """Длительность, округлённая вверх до целого кадра: так файлы глав совпадают с расчётом."""
+    return _frames(sec, fps) / fps
+
+
+def _scene_sec(scene: dict) -> float:
+    sec = (scene.get("audio") or {}).get("sec")
+    if sec is None:
+        raise ValueError(f"scene {scene.get('id')}: no audio.sec")
+    return sec
+
+
+def scene_segments(chapter: dict, pause_sec: float, fps: int) -> list[float]:
+    return [frame_sec(_scene_sec(sc) + pause_sec, fps) for sc in chapter.get("scenes") or []]
+
+
+def compute_timings(tl: dict, pause_sec: float, card_sec: float, fps: int) -> dict:
+    """Копия timeline с временем глав и сцен от начала ролика. Счёт идёт в целых кадрах,
+    поэтому ошибка округления не накапливается за 20 минут."""
+    out = dict(tl)
+    chapters = []
+    frame = 0
+    for chapter in tl.get("chapters") or []:
+        ch = dict(chapter)
+        ch["start"] = round(frame / fps, 3)
+        frame += _frames(card_sec, fps)
+        scenes = []
+        for scene in chapter.get("scenes") or []:
+            sec = _scene_sec(scene)
+            copy = dict(scene)
+            copy["start"] = round(frame / fps, 3)
+            copy["end"] = round(frame / fps + sec, 3)
+            scenes.append(copy)
+            frame += _frames(sec + pause_sec, fps)
+        ch["scenes"] = scenes
+        ch["end"] = round(frame / fps, 3)
+        chapters.append(ch)
+    out["chapters"] = chapters
     return out
 
 
@@ -96,9 +128,9 @@ def subtitle_cues(scene: dict) -> list[list[dict]]:
     return [[{**w, "text": CUE_DOT.sub("", w["text"])} for w in cue] for cue in cues]
 
 
-def build_srt(scenes: list[dict]) -> str:
+def build_srt(tl: dict) -> str:
     cues = [(chunk[0]["start"], chunk[-1]["end"], " ".join(w["text"] for w in chunk))
-            for scene in scenes for chunk in subtitle_cues(scene)]
+            for scene in iter_scenes(tl) for chunk in subtitle_cues(scene)]
     return "".join(
         f"{n}\n{format_srt_time(a)} --> {format_srt_time(b)}\n{text}\n\n"
         for n, (a, b, text) in enumerate(cues, start=1)

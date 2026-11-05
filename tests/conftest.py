@@ -30,16 +30,15 @@ class FailingProvider:
 
 @pytest.fixture
 def run_dir_two_scenes(tmp_path):
-    d = tmp_path / "2026-11-03-тема про кофе"
+    d = tmp_path / "2026-11-05-тема про космос"
     d.mkdir()
-    tl = {
-        "lang": "ru",
-        "scenes": [
-            {"id": 1, "voiceover": "Первая сцена про кофе",
-             "stock_query": "coffee beans", "on_screen": "Кофе"},
-            {"id": 2, "voiceover": "Вторая сцена про зерна и вкус",
-             "stock_query": "coffee cup", "on_screen": "Зерна"},
-        ],
-    }
+    tl = {"channel": "science", "chapters": [
+        {"id": 1, "title": "Начало", "scenes": [
+            {"id": "1-1", "voiceover": "Первая сцена про космос", "on_screen": "Космос",
+             "visual": {"type": "stock", "query": "galaxy"}}]},
+        {"id": 2, "title": "Продолжение", "scenes": [
+            {"id": "2-1", "voiceover": "Вторая сцена про звёзды и планеты", "on_screen": "Звёзды",
+             "visual": {"type": "stock", "query": "stars"}}]},
+    ]}
     (d / "timeline.json").write_text(_json.dumps(tl, ensure_ascii=False, indent=2), "utf-8")
     return d

@@ -1,4 +1,6 @@
 """Озвучка сцен: подменяемый провайдер TTS, тайминги и субтитры."""
+from __future__ import annotations
+
 import argparse
 import hashlib
 from dataclasses import dataclass
@@ -6,7 +8,7 @@ from pathlib import Path
 from typing import Protocol
 
 from tools.common import (
-    load_config, load_timeline, retry, save_timeline, write_status,
+    iter_scenes, load_config, load_timeline, retry, save_timeline, write_status,
 )
 from tools.timing import build_srt, compute_timings
 
@@ -57,11 +59,8 @@ def edge_sec(words: list[dict], probe_sec: float) -> float:
     return min(float(probe_sec), float(words[-1]["end"]) + TAIL_SEC)
 
 
-def pick_voice(config: dict, lang: str) -> str:
-    voices = config.get("voices", {})
-    if lang not in voices:
-        raise ValueError(f"нет голоса для языка: {lang}")
-    return voices[lang]
+def pick_voice(config: dict) -> str:
+    return config["voices"]["ru"]
 
 
 def _hash(text: str, voice: str) -> str:
@@ -73,12 +72,10 @@ def synthesize_scenes(run_dir: Path, provider: TTSProvider, config: dict) -> Non
     run_dir = Path(run_dir)
     try:
         tl = load_timeline(run_dir)
-        voice = pick_voice(config, tl["lang"])
+        voice = pick_voice(config)
         delay = config.get("retry_delay_sec", 1.0)
-        scenes = []
-        for scene in tl["scenes"]:
-            scene = dict(scene)
-            audio = dict(scene.get("audio") or {})
+        for scene in iter_scenes(tl):
+            audio = scene.get("audio") or {}
             rel = f"assets/voice/scene_{scene['id']}.mp3"
             digest = _hash(scene["voiceover"], voice)
             path = run_dir / rel
@@ -86,14 +83,11 @@ def synthesize_scenes(run_dir: Path, provider: TTSProvider, config: dict) -> Non
                 text = scene["voiceover"].strip()
                 res = retry(lambda: provider.synthesize(text, voice, path),
                             attempts=3, delay_sec=delay)
-                audio = {"path": rel, "sec": res.sec, "words": res.words, "text_hash": digest}
-            scene["audio"] = audio
-            scenes.append(scene)
-        timed = compute_timings(scenes, config["pause_sec"])
-        srt = build_srt(timed)
-        tl["scenes"] = timed
-        save_timeline(run_dir, tl)
-        (run_dir / "subtitles.srt").write_text(srt, "utf-8")
+                scene["audio"] = {"path": rel, "sec": res.sec, "words": res.words, "text_hash": digest}
+                save_timeline(run_dir, tl)  # сбой сети не отменяет уже готовые сцены
+        timed = compute_timings(tl, config["pause_sec"], config["render"]["card_sec"], config["render"]["fps"])
+        save_timeline(run_dir, timed)
+        (run_dir / "subtitles.srt").write_text(build_srt(timed), "utf-8")
     except Exception as e:
         write_status(run_dir, "tts", "failed", str(e))
         raise
