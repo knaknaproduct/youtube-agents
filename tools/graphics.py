@@ -270,13 +270,12 @@ def render_run(run_dir: Path, config: dict) -> list[Path]:
                 render_card(chapter["title"], number, style, card_sec, folder / name)
                 done(name, digest)
         graphic_sec = float(r["graphic_sec"])
-        library = library_digest()
         for scene in iter_scenes(tl):
             visual = scene["visual"]
             kind = visual["type"]
             if kind == "drawing":
                 name = f"drawing_{scene['id']}.png"
-                digest = _digest(visual["spec"], config["drawing_font"], library)
+                digest = _digest(visual["spec"], config["drawing_font"], library_digest(visual["spec"]))
                 if not fresh(name, digest):
                     render_drawing(visual["spec"], config["drawing_font"], folder / name)
                     done(name, digest)
@@ -302,7 +301,8 @@ def set_visual(run_dir: Path, scene_id: str, kind: str, spec: dict, data_source:
     """Назначает сцене карту, график или таймлайн."""
     tl = load_timeline(run_dir)
     scene = find_scene(tl, scene_id)
-    scene["visual"] = {"type": kind, "spec": spec}
+    query = (scene.get("visual") or {}).get("query")  # по нему script_merge узнаёт назначенный кадр
+    scene["visual"] = {"type": kind, "spec": spec, **({"query": query} if query else {})}
     if data_source:
         scene["visual"]["data_source"] = data_source
     save_timeline(run_dir, tl)

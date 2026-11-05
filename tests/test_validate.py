@@ -320,3 +320,9 @@ def test_map_scene_skips_drawing_checks(monkeypatch):
     tl = _format_timeline("map")
     monkeypatch.setattr("tools.validate.text_measure", lambda font: lambda s, size: 0)
     assert not any("неизвестно" in e for e in validate(tl, "visuals", config=_format_cfg()))
+
+
+def test_long_line_error_reads_sensibly():
+    tl = _format_timeline(text=" ".join(["слово"] * 17))
+    errs = [e for e in validate(tl, "script", config=_format_cfg()) if "реплика" in e]
+    assert errs and "около 8.5 с" in errs[0]

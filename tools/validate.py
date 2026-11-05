@@ -80,7 +80,7 @@ def _script(tl: dict, cfg: dict) -> list[str]:
             est = estimate_sec(vo)
             total += est
             if est > max_sec:
-                errs.append(f"scene {sid}: реплика около {est:.0f} с, больше {max_sec:.0f} с, разбейте на две сцены")
+                errs.append(f"scene {sid}: реплика около {est:.1f} с, больше {max_sec:.0f} с, разбейте на две сцены")
         vtype = (sc.get("visual") or {}).get("type")
         if vtype not in VISUAL_TYPES:
             errs.append(f"scene {sid}: неизвестный visual.type {vtype!r}")
@@ -239,7 +239,10 @@ def main(argv: list[str] | None = None) -> int:
             licenses = parse_licenses(lic) if lic.exists() else {}
         src = run / "sources.md"
         sources = src.read_text("utf-8") if src.exists() else ""
-        errs += validate(tl, a.stage, durations=durations, licenses=licenses, config=cfg, sources=sources)
+        try:
+            errs += validate(tl, a.stage, durations=durations, licenses=licenses, config=cfg, sources=sources)
+        except ValueError as e:
+            errs.append(str(e))
     if a.final:
         try:
             errs += check_final(run / "final.mp4", load_config(), load_timeline(run))

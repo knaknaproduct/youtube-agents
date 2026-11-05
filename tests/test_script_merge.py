@@ -3,7 +3,8 @@ import json
 import pytest
 
 from tools.common import load_timeline, save_timeline
-from tools.script_merge import merge_chapters
+from tools.graphics import set_visual
+from tools.script_merge import main, merge_chapters
 
 
 def _chapter(n, text="Реплика", query="galaxy"):
@@ -93,3 +94,18 @@ def test_second_merge_keeps_format_and_drawing(tmp_path):
     again = merge_chapters(tmp_path, "history", 1200)
     assert again["format"] == "stickman-joke"
     assert again["chapters"][0]["scenes"][0]["visual"]["spec"] == {"background": "wall"}
+
+
+def test_merge_keeps_drawing_assigned_through_set_visual(tmp_path):
+    _write(tmp_path, _chapter(1, query="герой"))
+    merge_chapters(tmp_path, "history", 1200, "stickman-joke")
+    set_visual(tmp_path, "1-1", "drawing", {"background": "wall"})
+    again = merge_chapters(tmp_path, "history", 1200)
+    assert again["chapters"][0]["scenes"][0]["visual"]["spec"] == {"background": "wall"}
+
+
+def test_cli_rejects_unknown_format(tmp_path, capsys):
+    _write(tmp_path, _chapter(1))
+    assert main(["--run", str(tmp_path), "--channel", "history", "--format", "stickman-jok"]) == 2
+    assert "stickman-jok" in capsys.readouterr().err
+    assert not (tmp_path / "timeline.json").exists()

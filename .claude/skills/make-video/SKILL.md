@@ -26,7 +26,7 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 
 ## 0. Подготовка
 
-1. `python3 -m tools.doctor`. Есть ❌ — покажи вывод и остановись.
+1. `python3 -m tools.doctor`, с форматом `python3 -m tools.doctor --format FORMAT`. Есть ❌ — покажи вывод и остановись.
 2. Нет канала или задачи — спроси и остановись. Канал только `science`, `history`, `business`.
 3. Придумай слаг и создай `RUN` с папками `assets/clips`, `assets/images`, `assets/graphics/specs`,
    `assets/voice`, `script`, `youtube`.
@@ -99,6 +99,9 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 2. `python3 -m tools.validate --run "RUN" --stage tts`
 3. Клип короче реплики — visual-planner для этих сцен, затем шаг 5.2–5.3 и снова этот раздел, до 3
    кругов. Реплика длиннее 15 секунд — scriptwriter разбивает сцену, затем разделы 3.2 и 6.
+   **С форматом** шаг другой. Реплика длиннее лимита в 8 секунд — scriptwriter разбивает сцену, затем раздел
+   3.2 и **illustrator** только для новых сцен, шаги 2–4 раздела 5, СТОП 4 только по новым кадрам и снова
+   этот раздел. Клипов у рисунков нет, visual-planner не вызывай.
 
 ## 7. Сборка
 

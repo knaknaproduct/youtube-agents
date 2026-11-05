@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import os
 import shutil
@@ -171,8 +172,19 @@ def check_config(path: str = "config.yaml") -> Check:
     return Check(True, "config.yaml читается")
 
 
-def run_checks() -> list[Check]:
-    return [
+def check_format(name: str) -> Check:
+    try:
+        import yaml
+        formats = (yaml.safe_load(Path("config.yaml").read_text("utf-8")) or {}).get("formats") or {}
+    except Exception:
+        return Check(False, f"формат {name}: не прочитать config.yaml")
+    if name in formats and (Path("formats") / f"{name}.md").is_file():
+        return Check(True, f"формат {name}")
+    return Check(False, f"формат {name}: не найден", f"есть: {', '.join(sorted(formats))}")
+
+
+def run_checks(fmt: str | None = None) -> list[Check]:
+    checks = [
         check_python(),
         check_module("yaml", "PyYAML"),
         check_module("edge_tts", "edge-tts"),
@@ -181,18 +193,18 @@ def run_checks() -> list[Check]:
         check_binary("ffprobe"),
         check_subtitles(),
         check_stock_key(),
-        check_cloudflare_keys(),
         check_config(),
         check_geo(),
         check_channels(),
-        check_chrome(),
-        check_drawing_font(),
         check_disk(),
     ]
+    return checks + ([check_format(fmt), check_cloudflare_keys(), check_chrome(), check_drawing_font()] if fmt else [])
 
 
-def main() -> int:
-    checks = run_checks()
+def main(argv: list[str] = ()) -> int:
+    ap = argparse.ArgumentParser(prog="tools.doctor")
+    ap.add_argument("--format", help="проверить ещё и всё нужное для формата, например stickman-joke")
+    checks = run_checks(ap.parse_args(list(argv)).format)
     print("Проверка установки youtube-agents:")
     for c in checks:
         print(f"{'✅' if c.ok else '❌'} {c.label}")
@@ -208,4 +220,4 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8")
     except AttributeError:
         pass
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

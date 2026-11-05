@@ -198,6 +198,13 @@ def chapter_fingerprint(chapter: dict, run_dir: Path, config: dict, style: dict)
         path = _resolve(run_dir, rel)
         return path.stat().st_size if path.exists() else -1
 
+    def frame(sc: dict) -> dict:
+        """Перерисованный кадр может совпасть по размеру: рисунки сравниваем по содержимому."""
+        path = _resolve(run_dir, sc["visual"]["path"])
+        if sc["visual"]["type"] != "drawing" or not path.exists():
+            return {}
+        return {"frame": hashlib.sha256(path.read_bytes()).hexdigest()}
+
     data = {
         "render": config["render"], "pause": config["pause_sec"], "style": style,
         "chapter": chapter["id"], "card": size(card_path(chapter)),
@@ -205,7 +212,7 @@ def chapter_fingerprint(chapter: dict, run_dir: Path, config: dict, style: dict)
             "id": sc["id"], "on_screen": sc.get("on_screen"),
             "visual": sc["visual"], "visual_size": size(sc["visual"]["path"]),
             "voice": sc["audio"].get("text_hash"), "sec": sc["audio"]["sec"],
-            "voice_size": size(sc["audio"]["path"]),
+            "voice_size": size(sc["audio"]["path"]), **frame(sc),
         } for sc in chapter["scenes"]],
     }
     return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()

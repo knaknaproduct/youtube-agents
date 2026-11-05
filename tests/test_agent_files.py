@@ -79,3 +79,14 @@ def test_scriptwriter_reads_format_file():
 def test_illustrator_knows_every_item_and_rule():
     text = Path(".claude/agents/illustrator.md").read_text("utf-8")
     assert all(w in text for w in ("tools.backgrounds", "tools.graphics", "tools.drawing", "assets/drawing/props", "эпох"))
+
+
+@pytest.mark.parametrize("path", ["formats/stickman-joke.md", "formats/stickman-mystery.md",
+                                  ".claude/agents/scriptwriter.md"])
+def test_stated_line_length_fits_the_validator(path):
+    assert "10–15 слов" in Path(path).read_text("utf-8")
+
+
+def test_skill_splits_long_line_inside_format_without_visual_planner():
+    text = SKILL.read_text("utf-8")
+    assert "Реплика длиннее лимита" in text and "только для новых сцен" in text

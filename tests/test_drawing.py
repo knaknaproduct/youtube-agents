@@ -60,10 +60,11 @@ def test_prop_comes_from_library_and_unknown_raises(tmp_path):
 def test_library_digest_changes_with_prop(tmp_path):
     (tmp_path / "props").mkdir()
     p = tmp_path / "props" / "cup.svg"
+    spec = {"items": [{"kind": "prop", "name": "cup"}]}
     p.write_text("a", "utf-8")
-    first = library_digest(tmp_path)
+    first = library_digest(spec, tmp_path)
     p.write_text("b", "utf-8")
-    assert library_digest(tmp_path) != first
+    assert library_digest(spec, tmp_path) != first
 
 
 needs_chrome = pytest.mark.skipif(chrome_path() is None, reason="нет Chrome")
@@ -216,3 +217,51 @@ def test_map_clip_gets_on_the_sheet(tmp_path, make_clip):
     tl["chapters"][0]["scenes"].append({"id": "1-2", "visual": {"type": "map", "path": "assets/graphics/map.mp4"}})
     (run / "timeline.json").write_text(json.dumps(tl), "utf-8")
     assert len(make_sheets(run)) == 1
+
+
+def test_invalid_svg_never_reaches_chrome(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(drawing, "_run_chrome", lambda svg, out: calls.append(out))
+    with pytest.raises(RuntimeError):
+        render_png("<svg><g>", tmp_path / "a.png")
+    assert calls == []
+
+
+def test_bad_tunic_colour_is_reported():
+    assert errs(dict(HERO, tunic='#123"'))
+
+
+def test_quote_in_colour_keeps_svg_valid():
+    ET.fromstring(compile_svg({"background": "plain", "items": [dict(HERO, tunic='#123"')]}, "Neucha"))
+
+
+def test_broken_prop_file_is_reported(tmp_path):
+    root = _library(tmp_path)
+    (root / "props" / "bad.svg").write_text("<g>", "utf-8")
+    spec = {"background": "plain", "items": [{"kind": "prop", "name": "bad", "x": 1, "y": 1}]}
+    assert check_spec(spec, half, root)
+
+
+def _digest_library(tmp_path):
+    root = _library(tmp_path)
+    (root / "props" / "cup.svg").write_text("a", "utf-8")
+    (root / "props" / "other.svg").write_text("a", "utf-8")
+    return root, {"background": "plain", "items": [{"kind": "prop", "name": "cup", "x": 1, "y": 1}]}
+
+
+def test_digest_ignores_files_the_frame_does_not_use(tmp_path):
+    root, spec = _digest_library(tmp_path)
+    first = library_digest(spec, root)
+    (root / "props" / "other.svg").write_text("b", "utf-8")
+    (root / ".DS_Store").write_text("x", "utf-8")
+    (root / "backgrounds.yaml").write_text("x: 1", "utf-8")
+    assert library_digest(spec, root) == first
+
+
+def test_digest_notices_prop_and_background_of_the_frame(tmp_path):
+    root, spec = _digest_library(tmp_path)
+    first = library_digest(spec, root)
+    (root / "props" / "cup.svg").write_text("b", "utf-8")
+    second = library_digest(spec, root)
+    (root / "backgrounds" / "plain.svg").write_text("<g/>", "utf-8")
+    assert len({first, second, library_digest(spec, root)}) == 3

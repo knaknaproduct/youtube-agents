@@ -40,7 +40,7 @@ def all_ok(monkeypatch, tmp_path):
 def test_all_ok_exit_0_and_key_value_never_printed(all_ok, capsys):
     assert d.main() == 0
     out = capsys.readouterr().out
-    assert "❌" not in out and out.count("✅") == 15
+    assert "❌" not in out and out.count("✅") == 12
     assert "найден" in out and SECRET not in out
 
 
@@ -130,20 +130,51 @@ def test_doctor_reports_missing_channel_file(all_ok, capsys):
     assert "science" in capsys.readouterr().out
 
 
-def test_doctor_reports_missing_chrome(all_ok, monkeypatch, capsys):
+def _format_config(root):
+    (root / "config.yaml").write_text("drawing_font_file: hand.ttf\nformats: {stickman-joke: {}}\n", "utf-8")
+    (root / "fonts" / "hand.ttf").write_bytes(b"f")
+    (root / "formats").mkdir()
+    (root / "formats" / "stickman-joke.md").write_text("манера", "utf-8")
+
+
+FORMAT = ["--format", "stickman-joke"]
+
+
+def test_format_checks_pass_when_all_is_ready(all_ok):
+    _format_config(all_ok)
+    assert d.main(FORMAT) == 0
+
+
+def test_run_without_format_needs_no_chrome_font_or_cloudflare(all_ok, monkeypatch):
     monkeypatch.setattr(d, "chrome_path", lambda: None)
-    assert d.main() == 1
+    monkeypatch.delenv("CLOUDFLARE_API_TOKEN")
+    (all_ok / "config.yaml").write_text("drawing_font_file: hand.ttf\n", "utf-8")
+    assert d.main() == 0
+
+
+def test_doctor_reports_missing_chrome(all_ok, monkeypatch, capsys):
+    _format_config(all_ok)
+    monkeypatch.setattr(d, "chrome_path", lambda: None)
+    assert d.main(FORMAT) == 1
     assert "Chrome" in capsys.readouterr().out
 
 
 def test_doctor_reports_missing_drawing_font(all_ok, capsys):
-    (all_ok / "config.yaml").write_text("drawing_font_file: hand.ttf\n", "utf-8")
-    assert d.main() == 1
+    _format_config(all_ok)
+    (all_ok / "fonts" / "hand.ttf").unlink()
+    assert d.main(FORMAT) == 1
     assert "hand.ttf" in capsys.readouterr().out
 
 
 def test_doctor_reports_missing_cloudflare_key(all_ok, monkeypatch, capsys):
+    _format_config(all_ok)
     monkeypatch.delenv("CLOUDFLARE_API_TOKEN")
-    assert d.main() == 1
+    assert d.main(FORMAT) == 1
     out = capsys.readouterr().out
     assert "CLOUDFLARE_API_TOKEN" in out and SECRET not in out
+
+
+def test_doctor_reports_unknown_format(all_ok, capsys):
+    _format_config(all_ok)
+    assert d.main(["--format", "stickman-jok"]) == 1
+    assert "stickman-jok" in capsys.readouterr().out

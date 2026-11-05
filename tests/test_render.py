@@ -235,3 +235,13 @@ def test_fingerprint_changes_with_drawing_spec(run):
     style = load_style("science")
     assert (chapter_fingerprint(_drawing_chapter(run, {"a": 1}), run, cfg, style)
             != chapter_fingerprint(_drawing_chapter(run, {"a": 2}), run, cfg, style))
+
+
+def test_fingerprint_notices_same_size_redraw(run):
+    style = load_style("science")
+    chapter = _drawing_chapter(run)
+    frame = run / "assets" / "graphics" / "d.png"
+    frame.write_bytes(b"aaaa")
+    before = chapter_fingerprint(chapter, run, cfg, style)
+    frame.write_bytes(b"bbbb")
+    assert chapter_fingerprint(chapter, run, cfg, style) != before

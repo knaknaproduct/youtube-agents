@@ -227,7 +227,7 @@ def test_render_run_keeps_unchanged_drawing(tmp_path, fake_drawing):
 def test_library_change_redraws(tmp_path, fake_drawing, monkeypatch):
     run = _drawing_run(tmp_path)
     render_run(run, _cfg())
-    monkeypatch.setattr(graphics, "library_digest", lambda: "другая библиотека")
+    monkeypatch.setattr(graphics, "library_digest", lambda spec: "другая библиотека")
     render_run(run, _cfg())
     assert len(fake_drawing) == 2
 

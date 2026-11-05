@@ -5,6 +5,7 @@ import argparse
 import base64
 import hashlib
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -18,6 +19,7 @@ FRAME_W, FRAME_H = 1920, 1080
 LIBRARY = Path("assets/drawing")
 CHROME_APP = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 CHROME_TIMEOUT_SEC = 120
+COLOR = re.compile(r"#[0-9a-fA-F]{3,8}")
 INK = "#1b1712"
 PAPER = "#f5efe0"
 SCARF = "#e0a92e"
@@ -59,6 +61,10 @@ ITEM_KINDS = ("hero", "person", "crowd", "prop", "bubble", "board", "svg")
 CROWD_ROWS = ((710, .34, 15), (790, .44, 12), (880, .56, 10), (985, .72, 8))
 CROWD_TUNICS = ("#b5533c", "#3f6b8f", "#6b8e4e", "#c49a3a", "#7c5a99", "#6d4c33", "#a3a3a3")
 CROWD_HATS = (None, None, "hood", "cap", "helmet")
+
+
+def _attr(value) -> str:
+    return escape(str(value), {'"': "&quot;"})
 
 
 def _need(value, allowed, what: str):
@@ -130,7 +136,7 @@ def _figure(item: dict, hero: bool) -> str:
             toe = 28 if foot[0] >= 0 else -28
             g.append(_poly([HIP, knee, foot, (foot[0]+toe, foot[1])]))
     if tunic:
-        g.append(f'<path d="M-44-226h88l40 170c-30 16-138 16-168 0z" fill="{escape(tunic)}" stroke="{INK}" stroke-width="7"/>'
+        g.append(f'<path d="M-44-226h88l40 170c-30 16-138 16-168 0z" fill="{_attr(tunic)}" stroke="{INK}" stroke-width="7"/>'
                  '<path d="M6-224l28 168c18-2 32-6 50-12l-40-156z" fill="#000" opacity=".16"/>'
                  f'<path d="M-62-130q62 18 124 0" fill="none" stroke="{BELT}" stroke-width="12"/>'
                  f'<rect x="-11" y="-132" width="22" height="20" fill="#d8b24a" stroke="{INK}" stroke-width="3"/>')
@@ -170,7 +176,7 @@ def _crowd(item: dict) -> str:
 
 
 def _text(x, y, size, value, anchor="middle", fill=None) -> str:
-    color = f' fill="{escape(fill)}"' if fill else ""
+    color = f' fill="{_attr(fill)}"' if fill else ""
     return f'<text x="{x}" y="{y}" font-size="{size}" text-anchor="{anchor}"{color}>{escape(str(value))}</text>'
 
 
@@ -280,14 +286,24 @@ def compile_svg(spec: dict, font: str, root: Path = LIBRARY) -> str:
 <filter id="paper"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="3"/><feColorMatrix values="0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.15  0 0 0 0.09 0"/></filter>
 </defs><rect width="{FRAME_W}" height="{FRAME_H}" fill="{PAPER}"/>{picture}
 <g filter="url(#ink)" stroke-linejoin="round" stroke-linecap="round">{drawing}</g>
-<g font-family="{escape(font)}" fill="{INK}">{text}</g>
+<g font-family="{_attr(font)}" fill="{INK}">{text}</g>
 <rect width="{FRAME_W}" height="{FRAME_H}" filter="url(#paper)"/></svg>'''
 
 
-def library_digest(root: Path = LIBRARY) -> str:
-    """Отпечаток кода и библиотеки: правка детали перерисовывает кадры с ней."""
+def _used_files(spec: dict, root: Path) -> list[Path]:
+    root = Path(root)
+    used = []
+    for block in spec.get("panels") or [spec]:
+        name = block.get("background", "plain")
+        used += [root / "backgrounds" / f"{name}.jpg", root / "backgrounds" / f"{name}.svg"]
+        used += [root / "props" / f"{i['name']}.svg" for i in block.get("items") or [] if i.get("kind") == "prop"]
+    return sorted(p for p in set(used) if p.is_file())
+
+
+def library_digest(spec: dict, root: Path = LIBRARY) -> str:
+    """Отпечаток кода и деталей кадра: правка детали перерисовывает только кадры с ней."""
     h = hashlib.sha256(Path(__file__).read_bytes())
-    for path in sorted(p for p in Path(root).rglob("*") if p.is_file()):
+    for path in _used_files(spec, root):
         h.update(path.relative_to(root).as_posix().encode("utf-8"))
         h.update(path.read_bytes())
     return h.hexdigest()
@@ -319,6 +335,10 @@ def render_png(svg: str, out: Path, attempts: int = 3) -> Path:
     from tools.common import retry  # не наверху: tools.doctor работает и до установки пакетов
 
     out = Path(out)
+    try:
+        ET.fromstring(svg)
+    except ET.ParseError as e:  # Chrome нарисовал бы страницу с ошибкой вместо кадра
+        raise RuntimeError(f"кадр {out.name}: неверная разметка: {e}") from e
     out.parent.mkdir(parents=True, exist_ok=True)
     part = out.with_name(f"{out.stem}.part.png")
 
@@ -370,6 +390,8 @@ def _figure_errors(item: dict) -> list[str]:
             errs.append(f"неизвестно: {what} {value!r}")
     if item.get("hat") and item["hat"] not in HATS:
         errs.append(f"неизвестно: шапка {item['hat']!r}")
+    if item.get("tunic") and not COLOR.fullmatch(str(item["tunic"])):
+        errs.append(f"неверный цвет туники: {item['tunic']!r}")
     if errs:
         return errs
     scale = item.get("scale", 1)
@@ -409,9 +431,14 @@ def _board_errors(item: dict, measure) -> list[str]:
     wide = measure(item.get("title", ""), title_size) > item["w"] - 2 * TEXT_PADDING
     for row in rows:
         wide = wide or sum(measure(cell, size) for cell in row[:2]) > item["w"] - 120 - TEXT_PADDING
+    errs = [f"неверный цвет в табличке: {row[2]!r}" for row in rows if len(row) > 2 and not COLOR.fullmatch(str(row[2]))]
     if wide or (rows and bottom > item["h"]):
-        return [f"текст не влезает в табличку: {item.get('title', '')}"]
-    return []
+        errs.append(f"текст не влезает в табличку: {item.get('title', '')}")
+    return errs
+
+
+def _parse_fragment(markup: str) -> None:
+    ET.fromstring(f'<g xmlns="http://www.w3.org/2000/svg">{markup}</g>')
 
 
 def _items_errors(items: list, measure, root: Path) -> list[str]:
@@ -428,10 +455,14 @@ def _items_errors(items: list, measure, root: Path) -> list[str]:
                 errs += _bubble_errors(item, measure, figures)
             elif kind == "board":
                 errs += _board_errors(item, measure)
-            elif kind == "prop" and not (Path(root) / "props" / f"{item['name']}.svg").is_file():
-                errs.append(f"неизвестно: предмет {item['name']!r}")
+            elif kind == "prop":
+                path = Path(root) / "props" / f"{item['name']}.svg"
+                if path.is_file():
+                    _parse_fragment(path.read_text("utf-8"))
+                else:
+                    errs.append(f"неизвестно: предмет {item['name']!r}")
             elif kind == "svg":
-                ET.fromstring(f'<g xmlns="http://www.w3.org/2000/svg">{item["markup"]}</g>')
+                _parse_fragment(item["markup"])
         except KeyError as e:
             errs.append(f"{kind}: нет поля {e}")
         except ET.ParseError as e:
@@ -441,9 +472,15 @@ def _items_errors(items: list, measure, root: Path) -> list[str]:
 
 def _background_errors(name: str, root: Path) -> list[str]:
     folder = Path(root) / "backgrounds"
-    if (folder / f"{name}.jpg").is_file() or (folder / f"{name}.svg").is_file():
+    if (folder / f"{name}.jpg").is_file():
         return []
-    return [f"неизвестно: фон {name!r}"]
+    if not (folder / f"{name}.svg").is_file():
+        return [f"неизвестно: фон {name!r}"]
+    try:
+        _parse_fragment((folder / f"{name}.svg").read_text("utf-8"))
+    except ET.ParseError as e:
+        return [f"фон {name!r}: неверная разметка: {e}"]
+    return []
 
 
 def check_spec(spec: dict, measure: Callable[[str, int], float], root: Path = LIBRARY) -> list[str]:

@@ -9,7 +9,7 @@ import json
 import sys
 from pathlib import Path
 
-from tools.common import iter_scenes, load_timeline, save_timeline
+from tools.common import effective_config, iter_scenes, load_config, load_timeline, save_timeline
 from tools.timing import estimate_sec
 
 
@@ -72,8 +72,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--format", help="формат ролика, например stickman-joke")
     args = ap.parse_args(argv)
     try:
+        effective_config(load_config(), {"format": args.format})
         tl = merge_chapters(Path(args.run), args.channel, args.target_sec, args.format)
-    except (OSError, RuntimeError, KeyError) as e:
+    except (OSError, RuntimeError, KeyError, ValueError) as e:
         print(f"Не удалось собрать сценарий: {e}", file=sys.stderr)
         return 2
     print(f"глав: {len(tl['chapters'])}")

@@ -35,7 +35,7 @@
 
 Ролик с рисованным героем: `/make-video --channel history --format stickman-joke "тема"`, серьёзный
 вариант `--format stickman-mystery`. Фоны рисует нейросеть, героя и надписи код. Нужны ключи Cloudflare
-в `.env`. Перед озвучкой ты утверждаешь листы кадров. Чтобы убрать карты и графики, поставь
+в `.env`, проверка: `python3 -m tools.doctor --format stickman-joke`. Перед озвучкой ты утверждаешь листы кадров. Чтобы убрать карты и графики, поставь
 `graphics: false` в разделе `formats` файла `config.yaml`.
 
 ## Настройка каналов
