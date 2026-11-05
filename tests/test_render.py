@@ -194,3 +194,26 @@ def test_empty_on_screen_has_no_event(run):
     ch = _chapter(run)
     ch["scenes"][0]["on_screen"] = " "
     assert "Dialogue" not in build_chapter_ass(ch, cfg, style).replace("Format: Layer", "")
+
+
+def _stream_seconds(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration", "-of", "json",
+                          str(path)], capture_output=True, text=True, check=True).stdout
+    return {s["codec_type"]: float(s["duration"]) for s in json.loads(out)["streams"]}
+
+
+@needs_ffmpeg
+def test_final_av_difference_under_01_sec(run):
+    secs = _stream_seconds(render(run, cfg, licenses_path=run / "LICENSES.md"))
+    assert abs(secs["video"] - secs["audio"]) < 0.1
+
+
+@needs_ffmpeg
+def test_final_mixes_licensed_music(run, tmp_path):
+    from tests.helpers import make_tone
+    track = make_tone(tmp_path / "track.mp3", 3)
+    tl = load_timeline(run)
+    tl["music"] = [{"file": str(track), "from_chapter": 1}]
+    save_timeline(run, tl)
+    out = render(run, cfg, licenses_path=run / "LICENSES.md")
+    assert (run / "chapters" / "mix.wav").exists() and probe_video(out)["has_audio"]

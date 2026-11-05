@@ -1,0 +1,162 @@
+import json
+import warnings
+from pathlib import Path
+
+import pytest
+
+import tools.graphics as graphics
+from tests.helpers import needs_ffmpeg
+from tools.channels import load_style
+from tools.common import load_config, load_timeline
+from tools.graphics import channel_font, render_card, render_chart, render_map, render_run, render_timeline
+from tools.probe import probe_video
+
+style = load_style("science")
+CHART = {"kind": "bar", "title": "Масса планет", "x": ["Земля", "Марс"], "y": [1, 0.1], "unit": "масс Земли"}
+
+
+@pytest.fixture(autouse=True)
+def geo_sample(monkeypatch):
+    monkeypatch.setattr(graphics, "GEO_FILE", Path("fixtures/geo_sample.geojson"))
+
+
+def _exact(path, sec):
+    info = probe_video(path)
+    assert (info["width"], info["height"]) == (1920, 1080)
+    assert info["duration"] == pytest.approx(sec, abs=0.05)
+
+
+@needs_ffmpeg
+def test_card_is_1920x1080_exact_sec(tmp_path):
+    _exact(render_card("Откуда берутся звёзды", 2, style, 3, tmp_path / "c.mp4"), 3)
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("kind", ["bar", "line"])
+def test_chart_clip_exact_sec(tmp_path, kind):
+    _exact(render_chart({**CHART, "kind": kind}, style, 4, tmp_path / "g.mp4"), 4)
+
+
+def test_chart_rejects_different_x_y_length(tmp_path):
+    with pytest.raises(ValueError, match="x и y"):
+        render_chart({**CHART, "y": [1]}, style, 4, tmp_path / "g.mp4")
+
+
+def test_chart_rejects_unknown_kind(tmp_path):
+    with pytest.raises(ValueError, match="pie"):
+        render_chart({**CHART, "kind": "pie"}, style, 4, tmp_path / "g.mp4")
+
+
+@needs_ffmpeg
+def test_timeline_clip_exact_sec(tmp_path):
+    spec = {"title": "Космическая гонка", "events": [{"year": 1957, "label": "Спутник"},
+                                                     {"year": 1961, "label": "Гагарин"},
+                                                     {"year": 1969, "label": "Луна"}]}
+    _exact(render_timeline(spec, style, 4, tmp_path / "t.mp4"), 4)
+
+
+def test_timeline_needs_events(tmp_path):
+    with pytest.raises(ValueError, match="events"):
+        render_timeline({"title": "т", "events": []}, style, 4, tmp_path / "t.mp4")
+
+
+def test_map_unknown_country_lists_name(tmp_path):
+    with pytest.raises(ValueError, match="Атлантида"):
+        render_map({"title": "к", "highlight": ["Атлантида"]}, style, 4, tmp_path / "m.mp4")
+
+
+@needs_ffmpeg
+def test_map_with_highlight_renders(tmp_path):
+    _exact(render_map({"title": "Италия", "highlight": ["Italy"]}, style, 4, tmp_path / "m.mp4"), 4)
+
+
+@needs_ffmpeg
+def test_map_with_route_renders(tmp_path):
+    spec = {"title": "Маршрут", "highlight": [], "route": [[8, 45], [12, 42], [15, 40]]}
+    _exact(render_map(spec, style, 4, tmp_path / "m.mp4"), 4)
+
+
+def test_channel_font_points_to_font_file():
+    assert channel_font(style).get_file().endswith("Exo2ExtraBold-Static.ttf")
+
+
+@needs_ffmpeg
+def test_cyrillic_title_uses_channel_font(tmp_path):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        render_card("Съешь ещё этих мягких булок", 1, style, 1, tmp_path / "c.mp4")
+
+
+def test_missing_font_file_clear_error(tmp_path):
+    with pytest.raises(RuntimeError, match="NoFont.ttf"):
+        render_card("т", 1, {**style, "font_file": "NoFont.ttf"}, 1, tmp_path / "c.mp4")
+
+
+def test_failed_encoder_leaves_no_output(tmp_path, monkeypatch):
+    monkeypatch.setattr(graphics, "_encoder_cmd", lambda *a: ["ffmpeg", "-bad-option"])
+    with pytest.raises(RuntimeError):
+        render_card("т", 1, style, 1, tmp_path / "c.mp4")
+    assert list(tmp_path.iterdir()) == []
+
+
+def _run_dir(tmp_path):
+    run = tmp_path / "run"
+    run.mkdir()
+    tl = {"channel": "science", "chapters": [{"id": 1, "title": "Глава", "scenes": [
+        {"id": "1-1", "visual": {"type": "chart", "spec": CHART, "data_source": "https://x"}},
+        {"id": "1-2", "visual": {"type": "stock", "path": "assets/clips/a.mp4"}}]}]}
+    (run / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), "utf-8")
+    return run
+
+
+def _cfg():
+    cfg = load_config()
+    return {**cfg, "render": {**cfg["render"], "graphic_sec": 2, "card_sec": 1}}
+
+
+@needs_ffmpeg
+def test_render_run_writes_cards_and_visual_path(tmp_path):
+    run = _run_dir(tmp_path)
+    render_run(run, _cfg())
+    tl = load_timeline(run)
+    visual = tl["chapters"][0]["scenes"][0]["visual"]
+    assert visual["path"] == "assets/graphics/chart_1-1.mp4" and visual["source"] == "generated"
+    assert (run / visual["path"]).exists() and (run / "assets/graphics/card_1.mp4").exists()
+    assert tl["chapters"][0]["scenes"][1]["visual"] == {"type": "stock", "path": "assets/clips/a.mp4"}
+
+
+@needs_ffmpeg
+def test_render_run_skips_unchanged_spec(tmp_path):
+    run = _run_dir(tmp_path)
+    render_run(run, _cfg())
+    files = sorted((run / "assets/graphics").glob("*.mp4"))
+    before = [p.stat().st_mtime_ns for p in files]
+    render_run(run, _cfg())
+    assert [p.stat().st_mtime_ns for p in files] == before
+
+
+@needs_ffmpeg
+def test_render_run_redraws_changed_title(tmp_path):
+    run = _run_dir(tmp_path)
+    render_run(run, _cfg())
+    card = run / "assets/graphics/card_1.mp4"
+    before = card.stat().st_mtime_ns
+    tl = load_timeline(run)
+    tl["chapters"][0]["title"] = "Новая глава"
+    (run / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), "utf-8")
+    render_run(run, _cfg())
+    assert card.stat().st_mtime_ns != before
+
+
+def test_render_run_failure_sets_status(tmp_path):
+    run = _run_dir(tmp_path)
+    tl = load_timeline(run)
+    tl["chapters"][0]["scenes"][0]["visual"]["spec"] = {**CHART, "y": [1]}
+    (run / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), "utf-8")
+    with pytest.raises(ValueError):
+        render_run(run, _cfg())
+    assert json.loads((run / "status.json").read_text("utf-8"))["graphics"]["state"] == "failed"
+
+
+def test_numbers_use_russian_comma():
+    assert graphics.format_value(0.815) == "0,815" and graphics.format_value(12.0) == "12"

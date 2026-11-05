@@ -11,6 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from tools.audio_mix import mix_audio
 from tools.channels import load_style
 from tools.common import iter_scenes, load_config, load_timeline, write_status
 from tools.licenses import parse_licenses
@@ -281,16 +282,17 @@ def _list_file(paths: list[Path], out: Path) -> Path:
     return out
 
 
-def _join(chapters: list[Path], run_dir: Path) -> Path:
-    """Склейка глав: видео копируется как есть, голос идёт одной дорожкой."""
+def _join(chapters: list[Path], tl: dict, run_dir: Path, config: dict) -> Path:
+    """Склейка глав: видео копируется как есть, звук сводится одним проходом."""
     work = run_dir / "chapters"
     videos = _list_file(chapters, work / "video.txt")
     voices = _list_file([p.with_suffix(".wav") for p in chapters], work / "voice.txt")
     voice = work / "voice.wav"
     head = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0"]
     _ffmpeg([*head, "-i", str(voices), "-c", "copy", str(voice)])
+    mix = mix_audio(voice, tl, tl["chapters"][-1]["end"], config, work / "mix.wav")
     out, part = run_dir / "final.mp4", run_dir / "final.part.mp4"
-    _ffmpeg([*head, "-i", str(videos), "-i", str(voice), "-map", "0:v", "-map", "1:a",
+    _ffmpeg([*head, "-i", str(videos), "-i", str(mix), "-map", "0:v", "-map", "1:a",
              "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest",
              "-movflags", "+faststart", str(part)])
     os.replace(part, out)
@@ -314,7 +316,7 @@ def render(run_dir: Path, config: dict, licenses_path: Path = DEFAULT_LICENSES) 
     style = load_style(tl["channel"])
     try:
         chapters = [render_chapter(ch, run_dir, config, style) for ch in tl["chapters"]]
-        out = _join(chapters, run_dir)
+        out = _join(chapters, tl, run_dir, config)
     except (OSError, RuntimeError) as e:
         raise _fail(run_dir, str(e))
     write_status(run_dir, "render", "done", str(out))
