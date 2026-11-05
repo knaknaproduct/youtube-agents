@@ -8,7 +8,7 @@ from tools.common import iter_scenes
 from tools.numerals import with_digits
 
 WORDS_PER_CUE = 4
-WORDS_PER_SEC = 2.5
+WORDS_PER_SEC = 2.0  # замер на голосе Dmitry, пробный ролик
 PUNCT_AFTER = re.compile(r"[^\w\s]*")
 CUE_DOT = re.compile(r"\.+(?=[»\"')]*$)")
 CLAUSE_END = (".", ",", ":", ";", "!", "?", "…")

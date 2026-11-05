@@ -182,3 +182,8 @@ def test_srt_shifted_by_cards():
 
 def test_srt_shows_digits_and_no_dots():
     assert _cues("Пять фактов.") == ["5 фактов"]
+
+
+def test_estimate_matches_measured_dmitry_pace():
+    # пробный ролик: 255 слов заняли около 125 секунд
+    assert estimate_sec(" ".join(["слово"] * 20)) == 10.0
