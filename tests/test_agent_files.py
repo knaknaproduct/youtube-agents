@@ -7,7 +7,8 @@ import yaml
 
 TOOLS = {"topic-scout": "WebSearch, WebFetch, Write", "outline-writer": "Read, WebSearch, WebFetch, Write",
          "scriptwriter": "Read, Write", "fact-checker": "Read, WebSearch, WebFetch, Write",
-         "visual-planner": "Read, Write, Bash", "metadata-writer": "Read, Write", "qa-reviewer": "Read, Bash"}
+         "visual-planner": "Read, Write, Bash", "illustrator": "Read, Write, Bash",
+         "metadata-writer": "Read, Write", "qa-reviewer": "Read, Bash"}
 SKILL = Path(".claude/skills/make-video/SKILL.md")
 
 
@@ -64,3 +65,17 @@ def test_settings_deny_env():
 
 def test_scriptwriter_has_no_numbered_facts_rule():
     assert "не нумеруй" in Path(".claude/agents/scriptwriter.md").read_text("utf-8").lower()
+
+
+def test_skill_knows_stickman_format():
+    text = SKILL.read_text("utf-8")
+    assert all(w in text for w in ("--format", "illustrator", "СТОП 4", "tools.drawing", "tools.backgrounds"))
+
+
+def test_scriptwriter_reads_format_file():
+    assert "formats/" in Path(".claude/agents/scriptwriter.md").read_text("utf-8")
+
+
+def test_illustrator_knows_every_item_and_rule():
+    text = Path(".claude/agents/illustrator.md").read_text("utf-8")
+    assert all(w in text for w in ("tools.backgrounds", "tools.graphics", "tools.drawing", "assets/drawing/props", "эпох"))

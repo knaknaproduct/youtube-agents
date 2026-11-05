@@ -1,6 +1,6 @@
 ---
 name: make-video
-description: Полный цикл длинного ролика для YouTube от задачи до final.mp4, обложки и материалов для публикации, с тремя остановками на решение пользователя. Запуск /make-video --channel science|history|business [--target-sec N] <задача>.
+description: Полный цикл длинного ролика для YouTube от задачи до final.mp4, обложки и материалов для публикации, с тремя остановками на решение пользователя, а в формате стикмена с четырьмя. Запуск /make-video --channel science|history|business [--format stickman-joke|stickman-mystery] [--target-sec N] <задача>.
 ---
 
 # /make-video
@@ -12,7 +12,8 @@ description: Полный цикл длинного ролика для YouTube 
 `CHANNEL` берётся из `--channel`, `TARGET` из `--target-sec` (по умолчанию `target_sec` из
 `config.yaml`), всё остальное это задача. `RUN` это папка запуска, например
 `runs/science/2026-11-05-чёрные дыры`. Пути всегда в двойных кавычках.
-`BRAND` это `channels/CHANNEL/brand.md`.
+`BRAND` это `channels/CHANNEL/brand.md`. `FORMAT` берётся из `--format`, без него ролик собирается
+из стоков и архива.
 
 **Запись статуса** (дальше «статус `<этап> <состояние> "<пояснение>"`»):
 
@@ -52,8 +53,8 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 
 ## 3. Сценарий и факты
 
-1. Вызови **scriptwriter** отдельно для каждой главы, по порядку: `RUN`, номер главы, путь к `BRAND`, длина главы из плана.
-2. `python3 -m tools.script_merge --run "RUN" --channel CHANNEL --target-sec TARGET`
+1. Вызови **scriptwriter** отдельно для каждой главы, по порядку: `RUN`, номер главы, путь к `BRAND`, длина главы из плана и `FORMAT`, если он есть.
+2. `python3 -m tools.script_merge --run "RUN" --channel CHANNEL --target-sec TARGET`, при наличии формата добавь `--format FORMAT`
 3. `python3 -m tools.validate --run "RUN" --stage script`. Ошибки — scriptwriter только для этих глав, снова шаг 2.
 4. Вызови **fact-checker** с `RUN`. Статус `НЕ ПОДТВЕРЖДЕНО` — scriptwriter для этих глав с текстом проблемы, снова шаги 2–4.
 
@@ -74,13 +75,27 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 
 ## 5. Видеоряд
 
+**С форматом:**
+
+1. Вызови **illustrator** с `RUN` и `FORMAT`. Фоны он заказывает через `python3 -m tools.backgrounds`.
+2. `python3 -m tools.validate --run "RUN" --stage visuals`. Ошибки — illustrator только для этих сцен.
+3. `python3 -m tools.graphics --run "RUN"`
+4. `python3 -m tools.drawing --run "RUN" --sheets`
+
+**СТОП 4: утверждение кадров.** Статус `visuals waiting_human "утверждение кадров"`. Покажи листы из
+`RUN/assets/graphics/sheets/`. **Жди «ок» или номера сцен с правками.** Правки — illustrator для этих
+сцен, затем шаги 2–4. После «ок» статус `visuals done "утверждены"`, переходи к разделу 6.
+
+**Без формата:**
+
 1. Вызови **visual-planner** с `RUN`.
 2. `python3 -m tools.validate --run "RUN" --stage visuals`. Ошибки — visual-planner только для этих сцен.
 3. `python3 -m tools.graphics --run "RUN"`
 
 ## 6. Озвучка
 
-1. `python3 -m tools.tts --run "RUN"`
+1. `python3 -m tools.tts --run "RUN"`. Ошибка `No audio was received` — случайный отказ сервиса: подожди
+   минуту и повтори, до 5 раз. Готовые реплики не переделываются.
 2. `python3 -m tools.validate --run "RUN" --stage tts`
 3. Клип короче реплики — visual-planner для этих сцен, затем шаг 5.2–5.3 и снова этот раздел, до 3
    кругов. Реплика длиннее 15 секунд — scriptwriter разбивает сцену, затем разделы 3.2 и 6.

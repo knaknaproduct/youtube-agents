@@ -10,13 +10,15 @@ H.264/AAC) и материалы для ручной публикации. Тр�
 
 ## Команды
 
-- `/make-video --channel <канал> [--target-sec N] <задача>` — полный цикл (`.claude/skills/make-video/`).
+- `/make-video --channel <канал> [--format stickman-joke|stickman-mystery] [--target-sec N] <задача>` — полный цикл (`.claude/skills/make-video/`).
 - `python3 -m tools.doctor` — проверка установки.
 - `python3 -m tools.validate --run "RUN" --stage topics|script|visuals|tts|render [--final]`
 - `python3 -m tools.script_merge --run "RUN" --channel C --target-sec N` — главы в `timeline.json`, `script.md`.
 - `python3 -m tools.stock_search`, `python3 -m tools.archive_search`, `python3 -m tools.music_search` — поиск материалов.
 - `python3 -m tools.graphics --run "RUN"` — заставки и графика; с `--set` назначает сцене график.
 - `python3 -m tools.geo --download` — данные для карт.
+- `python3 -m tools.backgrounds --name N --prompt "..."` — заказать богатый фон.
+- `python3 -m tools.drawing --run "RUN" --sheets` — листы кадров для просмотра.
 - `python3 -m tools.tts --run "RUN"`, `python3 -m tools.render --run "RUN"`.
 - `python3 -m tools.cover --run "RUN" --title "..."`, `python3 -m tools.metadata --run "RUN"`.
 - Тесты: `python3 -m pytest`.
@@ -27,10 +29,12 @@ H.264/AAC) и материалы для ручной публикации. Тр�
 
 ```
 channels/<канал>/  brand.md, style.yaml
+formats/           правила текста форматов, настройки в config.yaml
 .claude/agents/    topic-scout, outline-writer, scriptwriter, fact-checker,
-                   visual-planner, metadata-writer, qa-reviewer
+                   visual-planner, illustrator, metadata-writer, qa-reviewer
 assets/music/      треки, LICENSES.md
 assets/geo/        контуры стран Natural Earth
+assets/drawing/    фоны, предметы, backgrounds.yaml, LICENSES.md
 runs/<канал>/<ГГГГ-ММ-ДД>-<слаг>/
   topics.json outline.md research.md script/<NN>.json script.md sources.md timeline.json
   assets/{clips,images,graphics,voice}/ chapters/<NN>.{mp4,wav,hash}
@@ -43,6 +47,7 @@ runs/<канал>/<ГГГГ-ММ-ДД>-<слаг>/
 | Поле | Кто заполняет |
 |---|---|
 | `channel`, `target_sec`, `chapters[].id/title`, `scenes[].id/voiceover/on_screen`, `visual.type/query` | scriptwriter через `tools.script_merge` |
+| `format` | `tools.script_merge --format` |
 | `music[]{file, from_chapter}` | `tools.music_search --pick --run` |
 | `visual` целиком | `tools.stock_search`, `tools.archive_search`, `tools.graphics --set` |
 | `visual.path` графики | `tools.graphics --run` |
@@ -52,10 +57,11 @@ runs/<канал>/<ГГГГ-ММ-ДД>-<слаг>/
 
 ## Правила
 
-- **Три СТОПа человека:** тема, план, сценарий. На стопе в `status.json` пишется `waiting_human`.
+- **Три СТОПа человека:** тема, план, сценарий, а в запуске с форматом ещё утверждение кадров. На стопе в `status.json` пишется `waiting_human`.
 - **Автопубликации нет.**
 - **Лицензии:** материал без записи о лицензии в сборку не попадает. Повтор кадра блокирует сборку.
-  На Wikimedia берём только общественное достояние, CC0 и CC BY.
+  На Wikimedia берём только общественное достояние, CC0 и CC BY. Рисунки наши, фоны записаны в
+  `assets/drawing/backgrounds.yaml`.
 - **Честность:** цифры и факты не выдумываем, неподтверждённое помечаем, данные графиков только из `sources.md`.
 - Файлы в UTF-8, пути с кириллицей и пробелами всегда в кавычках.
 - Сетевые шаги: до 3 попыток, потом `failed` в `status.json`.
@@ -63,8 +69,8 @@ runs/<канал>/<ГГГГ-ММ-ДД>-<слаг>/
 
 ## Ключи
 
-Только в `.env`, шаблон `.env.example`: `PIXABAY_API_KEY=...`. **Никогда не читай и не выводи .env**:
-наличие ключа проверяет `tools.doctor`. Платных API нет, озвучка через бесплатный edge-tts.
+Только в `.env`, шаблон `.env.example`: `PIXABAY_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`. **Никогда не читай и не выводи .env**:
+наличие ключа проверяет `tools.doctor`. Платных API нет: озвучка через бесплатный edge-tts, фоны из бесплатной нормы Cloudflare Workers AI.
 
 ## Модель агентов
 
