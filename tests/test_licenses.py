@@ -126,3 +126,10 @@ def test_stock_authors_stay_out_of_attribution():
     tl = {"music": [], "chapters": [{"scenes": [{"visual": {
         "type": "stock", "source": "Pixabay", "url": "u", "license": "Pixabay", "attribution": "Боб"}}]}]}
     assert attribution_lines(tl, {}) == []
+
+
+def test_attribution_skips_public_domain_and_cc0_archive():
+    def scene(i, lic):
+        return {"id": str(i), "visual": {"type": "archive", "attribution": f"Автор {i}", "source": "wikimedia", "license": lic, "url": f"https://x/{i}"}}
+    tl = {"music": [], "chapters": [{"id": 1, "scenes": [scene(1, "Public domain"), scene(2, "CC0"), scene(3, "CC BY 4.0")]}]}
+    assert attribution_lines(tl, {}) == ["Автор 3, wikimedia, CC BY 4.0 (https://x/3)"]

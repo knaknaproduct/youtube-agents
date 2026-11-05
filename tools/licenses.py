@@ -71,6 +71,12 @@ def check_music(tl: dict, records: dict) -> list[str]:
             for name in _tracks(tl) if name not in records]
 
 
+def _no_credit_needed(license_name: str) -> bool:
+    """Общественное достояние и CC0 не требуют указывать автора: иначе описание вылезает за 5000 символов."""
+    name = license_name.lower()
+    return "public domain" in name or "cc0" in name
+
+
 def attribution_lines(tl: dict, records: dict) -> list[str]:
     """Строки для описания. Авторы стока не нужны: лицензия Pixabay этого не требует,
     а сотня строк не поместится в описание YouTube."""
@@ -81,6 +87,6 @@ def attribution_lines(tl: dict, records: dict) -> list[str]:
             lines.append(f"Music: {name} ({rec['source']}, {rec['url']})")
     for sc in iter_scenes(tl):
         v = sc.get("visual") or {}
-        if v.get("type") == "archive" and v.get("attribution"):
+        if v.get("type") == "archive" and v.get("attribution") and not _no_credit_needed(v.get("license", "")):
             lines.append(f"{v['attribution']}, {v['source']}, {v['license']} ({v['url']})")
     return list(dict.fromkeys(lines))
