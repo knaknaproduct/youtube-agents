@@ -74,9 +74,12 @@ def record_license(cand: dict, path: Path, licenses_md: Path = LICENSES_MD) -> N
     licenses_md.write_text(f"{text}\n{row}\n", "utf-8")
 
 
-def write_music(run_dir: Path, path: Path) -> None:
+def write_music(run_dir: Path, path: Path, from_chapter: int = 1) -> None:
+    """Трек играет с главы from_chapter до начала следующего трека."""
     tl = load_timeline(run_dir)
-    tl["music"] = {"file": Path(path).as_posix()}
+    music = [m for m in tl.get("music") or [] if m.get("from_chapter") != from_chapter]
+    music.append({"file": Path(path).as_posix(), "from_chapter": from_chapter})
+    tl["music"] = sorted(music, key=lambda m: m["from_chapter"])
     save_timeline(run_dir, tl)
 
 
@@ -87,6 +90,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--limit", type=int, default=5)
     ap.add_argument("--pick", metavar="ID", help="скачать трек с этим id и записать лицензию")
     ap.add_argument("--run", metavar="RUN", help="с --pick: записать music в RUN/timeline.json")
+    ap.add_argument("--from-chapter", type=int, default=1, help="с какой главы играет трек")
     args = ap.parse_args(argv)
     if args.run is not None and not args.pick:
         ap.error("--run работает только вместе с --pick")
@@ -108,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError(f"Не удалось скачать трек {args.pick}: {_short(e)}") from None
         record_license(matches[0], path)
         if args.run is not None:
-            write_music(Path(args.run), path)
+            write_music(Path(args.run), path, args.from_chapter)
         print(path)
     except RuntimeError as e:
         print(str(e), file=sys.stderr)

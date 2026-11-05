@@ -47,13 +47,28 @@ def test_record_license_gives_attribution_with_author(tmp_path):
     assert md.read_text("utf-8").count("jamendo_123.mp3 |") == 1
     assert rec["license"] == "CC BY 3.0"
     assert (tmp_path / "licenses" / "jamendo_123.json").exists()
-    line = attribution_lines({"music": {"file": "assets/music/jamendo_123.mp3"}}, parse_licenses(md))[0]
+    line = attribution_lines({"music": [{"file": "assets/music/jamendo_123.mp3", "from_chapter": 1}]}, parse_licenses(md))[0]
     assert "Автор" in line and "CC BY 3.0" in line and "A | B" in line
 
 
+def _music_after(tmp_path, *picks):
+    (tmp_path / "timeline.json").write_text(json.dumps({"channel": "science", "chapters": []}), "utf-8")
+    for path, chapter in picks:
+        write_music(tmp_path, path, chapter)
+    return json.loads((tmp_path / "timeline.json").read_text("utf-8"))
+
+
 def test_write_music_keeps_other_fields(tmp_path):
-    (tmp_path / "timeline.json").write_text(json.dumps({"lang": "ru", "scenes": []}), "utf-8")
-    write_music(tmp_path, "assets/music/jamendo_123.mp3")
-    tl = json.loads((tmp_path / "timeline.json").read_text("utf-8"))
-    assert tl["music"] == {"file": "assets/music/jamendo_123.mp3"}
-    assert tl["lang"] == "ru"
+    tl = _music_after(tmp_path, ("assets/music/a.mp3", 1))
+    assert tl["music"] == [{"file": "assets/music/a.mp3", "from_chapter": 1}]
+    assert tl["channel"] == "science"
+
+
+def test_write_music_replaces_same_chapter(tmp_path):
+    tl = _music_after(tmp_path, ("assets/music/a.mp3", 1), ("assets/music/b.mp3", 1))
+    assert tl["music"] == [{"file": "assets/music/b.mp3", "from_chapter": 1}]
+
+
+def test_write_music_sorts_by_chapter(tmp_path):
+    tl = _music_after(tmp_path, ("assets/music/b.mp3", 4), ("assets/music/a.mp3", 1))
+    assert [m["from_chapter"] for m in tl["music"]] == [1, 4]
