@@ -1,10 +1,13 @@
+import asyncio
 import json
+import sys
+import types
 
 import pytest
 
 from tests.conftest import FailingProvider, FakeProvider
 from tools.common import iter_scenes, load_config, load_timeline, save_timeline
-from tools.tts import pick_voice, synthesize_scenes
+from tools.tts import EdgeTTSProvider, pick_voice, synthesize_scenes
 
 
 def _scenes(run):
@@ -103,3 +106,38 @@ def test_failure_midway_keeps_finished_scenes(run_dir_two_scenes):
 def test_edge_sec_keeps_last_syllable(words, probe, expected):
     from tools.tts import edge_sec
     assert edge_sec(words, probe) == pytest.approx(expected)
+
+
+class _FakeCommunicate:
+    """Как edge-tts: stream_sync теряет ошибку потока, поэтому использовать его нельзя."""
+    behaviour = "fail"
+
+    def __init__(self, text, voice, boundary=None):
+        pass
+
+    async def stream(self):
+        if self.behaviour == "fail":
+            raise ConnectionError("обрыв связи")
+        await asyncio.sleep(3600)
+        yield {"type": "audio", "data": b""}
+
+    def stream_sync(self):
+        return iter(())
+
+
+def _fake_edge(monkeypatch, behaviour):
+    fake = types.ModuleType("edge_tts")
+    fake.Communicate = type("Communicate", (_FakeCommunicate,), {"behaviour": behaviour})
+    monkeypatch.setitem(sys.modules, "edge_tts", fake)
+
+
+def test_edge_provider_raises_network_error_so_retry_can_work(tmp_path, monkeypatch):
+    _fake_edge(monkeypatch, "fail")
+    with pytest.raises(ConnectionError):
+        EdgeTTSProvider().synthesize("текст", "голос", tmp_path / "a.mp3")
+
+
+def test_edge_provider_gives_up_on_silent_server(tmp_path, monkeypatch):
+    _fake_edge(monkeypatch, "hang")
+    with pytest.raises(asyncio.TimeoutError):
+        EdgeTTSProvider(timeout_sec=0.05).synthesize("текст", "голос", tmp_path / "a.mp3")

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,8 +25,10 @@ class TTSProvider(Protocol):
 
 
 class EdgeTTSProvider:
-    """edge-tts 7.x. ВНИМАНИЕ: проверяется вручную при первом запуске (см. README, Task 9);
-    в тестовой среде пакет недоступен, автотестами не покрыт."""
+    """edge-tts 7.x. Только асинхронный stream(): stream_sync теряет ошибку связи и ждёт вечно."""
+
+    def __init__(self, timeout_sec: float = 120.0):
+        self.timeout_sec = timeout_sec
 
     def synthesize(self, text: str, voice: str, out_path: Path) -> TTSResult:
         try:
@@ -36,14 +39,18 @@ class EdgeTTSProvider:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         communicate = edge_tts.Communicate(text, voice, boundary="WordBoundary")
         words: list[dict] = []
-        with open(out_path, "wb") as f:
-            for chunk in communicate.stream_sync():
+
+        async def fetch(f) -> None:
+            async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
                     f.write(chunk["data"])
                 elif chunk["type"] == "WordBoundary":
                     start = chunk["offset"] / 1e7  # тики по 100 нс
                     end = (chunk["offset"] + chunk["duration"]) / 1e7
                     words.append({"text": chunk["text"], "start": start, "end": end})
+
+        with open(out_path, "wb") as f:
+            asyncio.run(asyncio.wait_for(fetch(f), self.timeout_sec))
         from tools.probe import media_duration
         return TTSResult(sec=edge_sec(words, media_duration(out_path)), words=words)
 
