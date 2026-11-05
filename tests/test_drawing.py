@@ -265,3 +265,16 @@ def test_digest_notices_prop_and_background_of_the_frame(tmp_path):
     second = library_digest(spec, root)
     (root / "backgrounds" / "plain.svg").write_text("<g/>", "utf-8")
     assert len({first, second, library_digest(spec, root)}) == 3
+
+
+def test_hero_has_long_hair_and_person_has_no_scarf():
+    hero = compile_svg({"background": "plain", "items": [{"kind": "hero", "x": 1, "y": 2}]}, "Neucha")
+    person = compile_svg({"background": "plain", "items": [{"kind": "person", "x": 1, "y": 2}]}, "Neucha")
+    assert drawing.HERO_HAIR in hero and drawing.SCARF not in person
+
+
+@pytest.mark.parametrize("legs", sorted(drawing.LEGS))
+@pytest.mark.parametrize("mood", drawing.MOODS)
+def test_every_pose_and_mood_gives_valid_svg(legs, mood):
+    item = {"kind": "hero", "x": 1, "y": 2, "legs": legs, "mood": mood, "hat": "crown"}
+    ET.fromstring(compile_svg({"background": "plain", "items": [item]}, "Neucha"))

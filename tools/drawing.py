@@ -24,11 +24,14 @@ INK = "#1b1712"
 PAPER = "#f5efe0"
 SCARF = "#e0a92e"
 HERO_TUNIC = "#7d9a5b"
+HERO_HOSE = "#6f6a5a"
+HERO_SKIN = "#ffe9cf"
+HERO_HAIR = "#7a4a2c"
+PEOPLE_SKIN = ("#ffe9cf", "#f6d2ae", "#e8b98e", "#d9a679")
+PEOPLE_HAIR = ("#3b2a20", "#a8642e", "#8a8a8a", "#2b2320", "#c49a3a")
 BELT = "#5a3a24"
 
-HEAD_Y, HEAD_R = -330, 105
-SHOULDER = (0, -205)
-HIP = (0, -110)
+HEAD_Y, HEAD_R = -322, 80
 BUBBLE_SIZE = 54
 BOARD_SIZE = 62
 BOARD_TITLE_RATIO = 1.22
@@ -73,86 +76,161 @@ def _need(value, allowed, what: str):
     return value
 
 
-def _poly(pts, w=13, col=INK) -> str:
+def _limb(pts, w, fill) -> str:
+    """Рука или нога: толстая линия с контуром."""
     p = " ".join(f"{x},{y}" for x, y in pts)
-    return f'<polyline points="{p}" fill="none" stroke="{col}" stroke-width="{w}"/>'
+    return (f'<polyline points="{p}" fill="none" stroke="{INK}" stroke-width="{w + 9}"/>'
+            f'<polyline points="{p}" fill="none" stroke="{_attr(fill)}" stroke-width="{w}"/>')
 
 
-def _face(mood: str, hero: bool, look) -> str:
-    lx, ly = look
-    e = []
-    if hero:
-        for ex in (-40, 40):
-            e.append(f'<circle cx="{ex}" cy="{HEAD_Y-8}" r="35" fill="#fff" stroke="{INK}" stroke-width="7"/>')
-        e.append(_poly([(-6, HEAD_Y-8), (6, HEAD_Y-8)], 7))
-    pupil = 6 if mood == "shock" else 11
-    for ex in (-40, 40):
-        e.append(f'<circle cx="{ex+lx}" cy="{HEAD_Y-8+ly}" r="{pupil}" fill="{INK}"/>')
-    my = HEAD_Y + 55
+def _hand(x, y, flip, skin) -> str:
+    return (f'<g transform="translate({x} {y}) scale({flip} 1)">'
+            f'<path d="M-17-6c4-16 28-16 32 0 4 16-8 26-20 24-12-2-16-12-12-24z" fill="{skin}" stroke="{INK}" stroke-width="6"/>'
+            f'<path d="M12-4c10-6 18 0 12 8-4 5-10 5-14 2" fill="{skin}" stroke="{INK}" stroke-width="5.5"/></g>')
+
+
+def _boot(x, y, flip) -> str:
+    return (f'<g transform="translate({x} {y}) scale({flip} 1)">'
+            f'<path d="M-20-52h38l2 34c18 2 34 8 36 20 1 7-5 8-14 8h-62z" fill="#6b4226" stroke="{INK}" stroke-width="7"/>'
+            f'<path d="M-20-40h38" stroke="{INK}" stroke-width="4"/></g>')
+
+
+def _legs(kind: str, hose: str) -> str:
+    if kind == "sit":
+        return (_limb([(0, -85), (98, -80), (108, -50)], 30, hose) + _boot(108, 0, 1)
+                + _limb([(0, -80), (64, -66), (72, -50)], 30, hose) + _boot(72, 0, 1))
+    g = []
+    for hip_x, (knee, foot) in zip((-20, 20), LEGS[kind]):
+        g.append(_limb([(hip_x, -105), knee, (foot[0], foot[1] - 50)], 30, hose))
+        g.append(_boot(foot[0], foot[1], 1 if foot[0] >= 0 else -1))
+    return "".join(g)
+
+
+def _tunic(tunic: str) -> str:
+    g = [f'<path d="M-52-232c34-16 70-16 104 0l26 150c4 12-6 16-14 18-20 6-40 2-52-6-14 10-34 12-54 6-14-2-22-6-18-18z" '
+         f'fill="{_attr(tunic)}" stroke="{INK}" stroke-width="8"/>',
+         '<path d="M14-226c6 50 12 110 18 158 14 0 34-4 46-10-8-54-16-102-30-140z" fill="#000" opacity=".15"/>']
+    for x1, y1, x2, y2 in ((-30, -120, -36, -76), (-6, -118, -8, -72), (22, -118, 28, -74)):
+        g.append(f'<path d="M{x1} {y1}Q{x1 - 6} {(y1 + y2) / 2} {x2} {y2}" fill="none" stroke="{INK}" stroke-width="3.5" opacity=".55"/>')
+    g.append(f'<path d="M-72-138q72 22 144 0l4 20q-76 22-152 0z" fill="{BELT}" stroke="{INK}" stroke-width="6"/>'
+             f'<rect x="-16" y="-138" width="32" height="28" rx="4" fill="#d8b24a" stroke="{INK}" stroke-width="5"/>'
+             f'<rect x="-8" y="-130" width="16" height="12" fill="{BELT}"/>')
+    return "".join(g)
+
+
+def _hero_gear() -> str:
+    return (f'<path d="M36-118c22-6 40-2 44 8 4 16-4 32-22 34-14 2-26-8-26-22z" fill="#8a5d34" stroke="{INK}" stroke-width="6"/>'
+            f'<path d="M34-100c14 6 30 6 44-2" fill="none" stroke="{INK}" stroke-width="4"/>'
+            f'<rect x="-40" y="-92" width="30" height="26" fill="#a9c07a" stroke="{INK}" stroke-width="3.5" '
+            'stroke-dasharray="7 4" transform="rotate(-8 -25 -79)"/>')
+
+
+def _scarf() -> str:
+    y = -244
+    return (f'<path d="M-92 {y - 10}c52 34 132 34 184 0l10 44c-62 34-142 32-204 0z" fill="{SCARF}" stroke="{INK}" stroke-width="8"/>'
+            f'<path d="M-70 {y + 10}l-6 32M-30 {y + 22}l-3 34M14 {y + 24}l3 34M54 {y + 14}l6 32" stroke="#b98217" stroke-width="7"/>'
+            f'<path d="M-64 {y + 34}l-34 76 54-10 24-60z" fill="{SCARF}" stroke="{INK}" stroke-width="8"/>'
+            f'<path d="M-82 {y + 78}l44-8M-88 {y + 92}l46-8" stroke="#b98217" stroke-width="6"/>')
+
+
+def _brows(eye_y, dx, r, mood) -> str:
+    if mood == "smug":
+        return f'<path d="M{-dx - r} {eye_y - r - 2}l{2 * r - 6} 18M{dx + r} {eye_y - r - 2}l{-2 * r + 6} 18" stroke="{INK}" stroke-width="10"/>'
+    if mood == "sad":
+        return f'<path d="M{-dx - r + 2} {eye_y - r}l{2 * r - 8} -14M{dx + r - 2} {eye_y - r}l{-2 * r + 8} -14" stroke="{INK}" stroke-width="9"/>'
+    lift = 14 if mood == "shock" else 6
+    return (f'<path d="M{-dx - r + 6} {eye_y - r - lift}q{r - 6} -14 {2 * r - 12} 0'
+            f'M{dx + r - 6} {eye_y - r - lift}q{-r + 6} -14 {-2 * r + 12} 0" fill="none" stroke="{INK}" stroke-width="9"/>')
+
+
+def _mouth(y, mood) -> str:
     if mood == "shock":
-        e.append(f'<ellipse cx="0" cy="{my+5}" rx="24" ry="32" fill="#7a2b23" stroke="{INK}" stroke-width="7"/>')
-    elif mood == "sad":
-        e.append(f'<path d="M-30 {my+12}q30-30 60 0" fill="none" stroke="{INK}" stroke-width="8"/>')
-        e.append(_poly([(-68, HEAD_Y-48), (-20, HEAD_Y-62)], 8))
-        e.append(_poly([(68, HEAD_Y-48), (20, HEAD_Y-62)], 8))
-    elif mood == "happy":
-        e.append(f'<path d="M-44 {my-8}q44 52 88 0z" fill="#7a2b23" stroke="{INK}" stroke-width="7"/>')
+        body = (f'<path d="M-24-20c14-14 34-14 48 0 12 24 2 56-24 56-26 0-36-32-24-56z" fill="#7a2b23" stroke="{INK}" stroke-width="7"/>'
+                '<path d="M-12 22q12-14 24 0" fill="#d9695f"/>')
     elif mood == "smug":
-        e.append(f'<path d="M-34 {my}q40 24 70-14" fill="none" stroke="{INK}" stroke-width="8"/>')
-        e.append(_poly([(-72, HEAD_Y-42), (-14, HEAD_Y-28)], 9))
-        e.append(_poly([(72, HEAD_Y-42), (14, HEAD_Y-28)], 9))
+        body = f'<path d="M-40 6q42 26 74-20" fill="none" stroke="{INK}" stroke-width="9"/><path d="M30-22l10 6" stroke="{INK}" stroke-width="6"/>'
+    elif mood == "happy":
+        body = f'<path d="M-46-8q46 58 92 0z" fill="#7a2b23" stroke="{INK}" stroke-width="7"/><path d="M-30-6h60v10h-60z" fill="#fff"/>'
+    elif mood == "sad":
+        body = f'<path d="M-34 16q34-30 68 0" fill="none" stroke="{INK}" stroke-width="9"/>'
     else:
-        e.append(_poly([(-22, my+2), (24, my+2)], 8))
-    return "".join(e)
+        body = f'<path d="M-28 4q28 8 56 0" fill="none" stroke="{INK}" stroke-width="9"/>'
+    return f'<g transform="translate(0 {y}) scale(.72)">{body}</g>'
+
+
+def _eyes(hero, mood, look) -> str:
+    lx, ly = look[0] * .7, look[1] * .7
+    dx, r, y = (33, 28, HEAD_Y - 4) if hero else (30, 15, HEAD_Y - 6)
+    g = []
+    if hero:
+        for ex in (-dx, dx):
+            g.append(f'<circle cx="{ex}" cy="{y}" r="{r}" fill="#fff" stroke="{INK}" stroke-width="7"/>')
+        g.append(f'<path d="M{-dx + r} {y}q{dx - r} -12 {2 * (dx - r)} 0" fill="none" stroke="{INK}" stroke-width="7"/>')
+    pupil = (8 if mood == "shock" else 13) if hero else (7 if mood == "shock" else 10)
+    for ex in (-dx, dx):
+        g.append(f'<circle cx="{ex + lx}" cy="{y + ly}" r="{pupil}" fill="{INK}"/>'
+                 f'<circle cx="{ex + lx + 4}" cy="{y + ly - 4}" r="3.5" fill="#fff"/>')
+    return "".join(g) + _brows(y, dx, r, mood)
 
 
 def _hat(kind: str) -> str:
-    t = HEAD_Y - HEAD_R
+    t = -435
     s = f'stroke="{INK}" stroke-width="8"'
     if kind == "crown":
-        return f'<path d="M-70 {t+28}l-14-70 42 34 42-54 42 54 42-34-14 70z" fill="#e8b92f" {s}/>'
-    if kind == "helmet":
-        return (f'<path d="M-108 {t+78}c0-110 216-110 216 0z" fill="#a9afb5" {s}/>'
-                f'<path d="M-9 {t+78}h18v52h-18z" fill="#a9afb5" {s}/>')
-    if kind == "hood":
-        return (f'<path d="M-118 {HEAD_Y+40}c-20-190 256-190 236 0-30-60-40-110-118-112-78 2-88 52-118 112z" '
-                f'fill="#6d4c33" {s}/>')
-    return (f'<path d="M-100 {t+52}c10-90 190-90 200 0z" fill="#3f6b8f" {s}/>'
-            f'<path d="M60 {t+20}l80-30-30 62z" fill="#d94a3a" {s}/>')
+        body = f'<path d="M-70 {t + 28}l-14-70 42 34 42-54 42 54 42-34-14 70z" fill="#e8b92f" {s}/>'
+    elif kind == "helmet":
+        body = (f'<path d="M-108 {t + 78}c0-110 216-110 216 0z" fill="#a9afb5" {s}/>'
+                f'<path d="M-9 {t + 78}h18v52h-18z" fill="#a9afb5" {s}/>')
+    elif kind == "hood":
+        body = f'<path d="M-118-290c-20-190 256-190 236 0-30-60-40-110-118-112-78 2-88 52-118 112z" fill="#6d4c33" {s}/>'
+    else:
+        body = (f'<path d="M-100 {t + 52}c10-90 190-90 200 0z" fill="#3f6b8f" {s}/>'
+                f'<path d="M60 {t + 20}l80-30-30 62z" fill="#d94a3a" {s}/>')
+    return f'<g transform="translate(0 {HEAD_Y}) scale({HEAD_R / 105:.3f}) translate(0 330)">{body}</g>'
+
+
+def _head(hero, mood, look, skin, hair, hat) -> str:
+    y, r = HEAD_Y, HEAD_R
+    g = []
+    if hero and not hat:
+        g.append(f'<path d="M-92-216c-10-80 20-180 92-186 72 6 102 106 92 186-30-22-46-30-92-30s-62 8-92 30z" fill="{hair}" stroke="{INK}" stroke-width="8"/>')
+    g.append(f'<circle cx="0" cy="{y}" r="{r}" fill="{skin}" stroke="{INK}" stroke-width="9"/>')
+    g.append(f'<path d="M40 {y - 69}A{r} {r} 0 0 1 40 {y + 69}Q84 {y} 40 {y - 69}z" fill="#000" opacity=".1"/>')
+    g += [f'<path d="M{46 + i * 5} {y + 34 - i * 18}l14 -12" stroke="{INK}" stroke-width="3" opacity=".3"/>' for i in range(4)]
+    if not hat:
+        g.append(f'<path d="M-80 {y - 14}c8-52 42-74 86-70 40 2 66 30 74 70-30-10-52-30-66-48-22 28-58 44-94 48z" fill="{hair}" stroke="{INK}" stroke-width="8"/>')
+    g.append(f'<path d="M-6 {y + 12}q10 10 2 20" fill="none" stroke="{INK}" stroke-width="6"/>')
+    g.append(_eyes(hero, mood, look))
+    g.append(_mouth(y + 44, mood))
+    return "".join(g)
 
 
 def _figure(item: dict, hero: bool) -> str:
     arms = item.get("arms") or ("down", "down")
     legs = _need(item.get("legs", "stand"), LEGS, "поза ног")
     mood = _need(item.get("mood", "neutral"), MOODS, "настроение")
-    tunic, hat = item.get("tunic") or (HERO_TUNIC if hero else None), item.get("hat")
-    g = ['<ellipse class="shadow" cx="0" cy="6" rx="86" ry="15" fill="#2a2018" opacity=".3"/>']
-    if legs == "sit":
-        g.append(_poly([SHOULDER, (0, -70), (98, -80), (108, 0), (140, 0)]))
-        g.append(_poly([(0, -70), (64, -66), (72, 0), (104, 0)]))
-    else:
-        g.append(_poly([SHOULDER, HIP]))
-        for knee, foot in LEGS[legs]:
-            toe = 28 if foot[0] >= 0 else -28
-            g.append(_poly([HIP, knee, foot, (foot[0]+toe, foot[1])]))
-    if tunic:
-        g.append(f'<path d="M-44-226h88l40 170c-30 16-138 16-168 0z" fill="{_attr(tunic)}" stroke="{INK}" stroke-width="7"/>'
-                 '<path d="M6-224l28 168c18-2 32-6 50-12l-40-156z" fill="#000" opacity=".16"/>'
-                 f'<path d="M-62-130q62 18 124 0" fill="none" stroke="{BELT}" stroke-width="12"/>'
-                 f'<rect x="-11" y="-132" width="22" height="20" fill="#d8b24a" stroke="{INK}" stroke-width="3"/>')
+    hat = item.get("hat")
+    if hat:
+        _need(hat, HATS, "шапка")
+    seed = int(item.get("x", 0)) // 7
+    tunic = item.get("tunic") or (HERO_TUNIC if hero else "#8a7a66")
+    skin = HERO_SKIN if hero else PEOPLE_SKIN[seed % len(PEOPLE_SKIN)]
+    hair = HERO_HAIR if hero else PEOPLE_HAIR[seed % len(PEOPLE_HAIR)]
+    g = ['<ellipse class="shadow" cx="0" cy="8" rx="105" ry="17" fill="#2a2018" opacity=".32"/>', _legs(legs, HERO_HOSE)]
+    if not hero:
+        g.append(_limb([(0, -246), (0, -224)], 24, skin))
+    g.append(_tunic(tunic))
+    if hero:
+        g.append(_hero_gear())
     for side, name in zip((1, -1), arms):
         (ex, ey), (hx, hy) = ARMS[_need(name, ARMS, "поза руки")]
-        g.append(_poly([SHOULDER, (ex * side, ey), (hx * side, hy)]))
-        g.append(f'<circle cx="{hx * side}" cy="{hy}" r="15" fill="{INK}"/>')
-    g.append(f'<circle cx="0" cy="{HEAD_Y}" r="{HEAD_R}" fill="#fff" stroke="{INK}" stroke-width="10"/>')
-    g.append(f'<path d="M40 {HEAD_Y-100}a105 105 0 0 1 8 196c56-30 64-140-8-196z" fill="#c9c2b6" opacity=".55"/>')
-    g.append(_face(mood, hero, item.get("look") or (0, 0)))
+        g.append(_limb([(-40 * side, -208), (ex * side, ey), (hx * side, hy)], 32, tunic))
+        g.append(_hand(hx * side, hy, -side, skin))
+    g.append(_head(hero, mood, item.get("look") or (0, 0), skin, hair, hat))
     if hero:
-        g.append(f'<path d="M-82 -240c44 28 120 28 164 0l8 42c-54 28-126 26-178 0z" fill="{SCARF}" '
-                 f'stroke="{INK}" stroke-width="8"/>')
-        g.append(f'<path d="M-62 -204l-30 70 48-10 20-54z" fill="{SCARF}" stroke="{INK}" stroke-width="8"/>')
+        g.append(_scarf())
     if hat:
-        g.append(_hat(_need(hat, HATS, "шапка")))
+        g.append(_hat(hat))
     scale = item.get("scale", 1)
     sx = -scale if item.get("flip") else scale
     return f'<g transform="translate({item["x"]} {item["y"]}) scale({sx} {scale})">{"".join(g)}</g>'
