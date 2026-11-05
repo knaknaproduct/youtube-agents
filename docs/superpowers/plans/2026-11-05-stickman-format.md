@@ -270,7 +270,47 @@ git add config.yaml docs
 git commit -m "chore: настройки формата по итогам пробной главы"
 ```
 
-### Task 5: Проверки и листы кадров
+### Task 5: Богатые фоны и одежда
+
+**Files:**
+- Create: `tools/backgrounds.py`, `tests/test_backgrounds.py`, `assets/drawing/backgrounds.yaml`
+- Modify: `tools/drawing.py`, `tools/doctor.py`, `.env.example`, `tests/test_drawing.py`, `tests/test_doctor.py`
+
+**Interfaces:**
+- Produces: `generate_background(name: str, prompt: str, force: bool = False, root: Path = Path("assets/drawing"), fetch: Callable[[str], bytes] = fetch_image) -> Path`; `fetch_image(prompt: str) -> bytes`; `python3 -m tools.backgrounds --name N --prompt P [--force]`.
+
+- [ ] **Step 1: Пробный запрос к Cloudflare**
+
+Сравнить `flux-2-klein-4b` и `flux-1-schnell` на одной сцене: размер, качество, расход нормы. Записать выбор в `Ruling`, а значение в `config.yaml`, поле `background_model`. Сеть через `urllib` с `certifi`, как в `tools/stock_search.py`.
+
+- [ ] **Step 2: Написать падающие тесты**
+
+В `test_backgrounds.py`, с подменой `fetch`: файл `<имя>.png` имеет размер 1920×1080, в запросе есть общий стиль и запрет людей и текста, в `backgrounds.yaml` появилась строка; существующий фон без `force` не перезаписан и `fetch` не вызван; ошибка `fetch` не оставляет файл; имя с `/` или `..` отклоняется. В `test_drawing.py`: фон `.png` попадает в SVG картинкой вне группы `ink`, `.svg` работает как раньше, у героя по умолчанию есть туника и тень. В `test_doctor.py`: нет ключей Cloudflare, строка с ❌ и подсказкой, значения ключей не печатаются.
+
+- [ ] **Step 3: Убедиться, что тесты падают**
+
+Run: `python3 -m pytest tests/test_backgrounds.py tests/test_drawing.py tests/test_doctor.py -q`
+Expected: новые тесты FAIL.
+
+- [ ] **Step 4: Реализовать**
+
+Ключи читать через `tools.env.read_dotenv_key` и окружение. Сеть: до 3 попыток через `tools.common.retry`, ошибка нормы даёт понятное сообщение. Обрезка и масштаб через Pillow или ffmpeg. Одежду и тени перенести из `Проба стикмен/rich.py`, `BUBBLE_SIZE = 54`.
+
+- [ ] **Step 5: Заказать базовый набор и проверить глазами**
+
+10 фонов для Средневековья. Собрать по одному кадру с героем на фоне, открыть и посмотреть.
+
+- [ ] **Step 6: Убедиться, что всё зелёное, и закоммитить**
+
+Run: `python3 -m pytest -q`
+Expected: PASS.
+
+```bash
+git add tools tests assets/drawing/backgrounds assets/drawing/backgrounds.yaml config.yaml .env.example
+git commit -m "feat: богатые фоны и одежда героев"
+```
+
+### Task 6: Проверки и листы кадров
 
 **Files:**
 - Modify: `tools/drawing.py`, `tools/validate.py`
@@ -335,7 +375,7 @@ git add tools tests
 git commit -m "feat: проверки кадров и листы для просмотра"
 ```
 
-### Task 6: Агент, команда и документы
+### Task 7: Агент, команда и документы
 
 **Files:**
 - Create: `.claude/agents/illustrator.md`
