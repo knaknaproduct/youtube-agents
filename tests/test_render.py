@@ -159,10 +159,10 @@ def test_missing_voice_file_blocks_render(run):
 
 def test_image_scene_has_motion_stock_does_not(run, tmp_path):
     ch = _chapter(run)
-    assert "zoompan" not in " ".join(build_chapter_cmd(ch, run, cfg, tmp_path / "s.ass", tmp_path / "o.mp4"))
+    assert "perspective=" not in " ".join(build_chapter_cmd(ch, run, cfg, tmp_path / "s.ass", tmp_path / "o.mp4"))
     ch["scenes"][0]["visual"]["type"] = "archive"
     cmd = build_chapter_cmd(ch, run, cfg, tmp_path / "s.ass", tmp_path / "o.mp4")
-    assert "zoompan" in " ".join(cmd) and "-loop" in cmd
+    assert "perspective=" in " ".join(cmd) and "-loop" in cmd
 
 
 @needs_ffmpeg
