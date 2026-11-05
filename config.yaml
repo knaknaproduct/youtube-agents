@@ -1,4 +1,5 @@
 pause_sec: 0.3
+retry_delay_sec: 10
 target_sec: 1200            # цель 20 минут
 duration_tolerance: 0.15    # допустимо от 17 до 23 минут
 max_scene_sec: 15           # реплика длиннее разбивается на две сцены
