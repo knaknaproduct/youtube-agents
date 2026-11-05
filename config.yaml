@@ -26,3 +26,5 @@ render:
   cover_height: 720
   cover_title_size_px: 110
   cover_outline_px: 7
+drawing_font: Neucha
+drawing_font_file: Neucha-Regular.ttf
