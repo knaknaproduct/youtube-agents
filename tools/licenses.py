@@ -5,6 +5,8 @@ import re
 import unicodedata
 from pathlib import Path, PurePosixPath
 
+from tools.common import iter_scenes
+
 COLUMNS = ["file", "source", "url", "license", "attribution_required", "downloaded", "screenshot"]
 _SEP_CELL = re.compile(r"^:?-+:?$")
 _TRUE = {"yes", "да", "true", "1"}
@@ -57,22 +59,28 @@ def parse_licenses(md_path: Path) -> dict[str, dict]:
     return records
 
 
-def _track(tl: dict) -> str:
-    music = tl.get("music") or {}
-    f = music.get("file") or ""
-    return _nfc(PurePosixPath(f.replace("\\", "/")).name) if f else ""
+def _tracks(tl: dict) -> list[str]:
+    """Имена файлов треков ролика без повторов, в порядке появления."""
+    names = [_nfc(PurePosixPath(m["file"].replace("\\", "/")).name)
+             for m in tl.get("music") or [] if m.get("file")]
+    return list(dict.fromkeys(names))
 
 
 def check_music(tl: dict, records: dict) -> list[str]:
-    name = _track(tl)
-    if not name or name in records:
-        return []
-    return [f"Музыка '{name}': нет записи в assets/music/LICENSES.md — добавьте лицензию и скриншот"]
+    return [f"Музыка '{name}': нет записи в assets/music/LICENSES.md — добавьте лицензию и скриншот"
+            for name in _tracks(tl) if name not in records]
 
 
 def attribution_lines(tl: dict, records: dict) -> list[str]:
-    name = _track(tl)
-    rec = records.get(name) if name else None
-    if not rec or not rec.get("attribution_required"):
-        return []
-    return [f"Music: {name} ({rec['source']}, {rec['url']})"]
+    """Строки для описания. Авторы стока не нужны: лицензия Pixabay этого не требует,
+    а сотня строк не поместится в описание YouTube."""
+    lines = []
+    for name in _tracks(tl):
+        rec = records.get(name)
+        if rec and rec.get("attribution_required"):
+            lines.append(f"Music: {name} ({rec['source']}, {rec['url']})")
+    for sc in iter_scenes(tl):
+        v = sc.get("visual") or {}
+        if v.get("type") == "archive" and v.get("attribution"):
+            lines.append(f"{v['attribution']}, {v['source']}, {v['license']} ({v['url']})")
+    return list(dict.fromkeys(lines))

@@ -6,12 +6,19 @@ import json
 import sys
 from pathlib import Path
 
-from tools.common import load_config, load_timeline
+from tools.common import iter_scenes, load_config, load_timeline
 from tools.licenses import check_music, parse_licenses
 from tools.probe import clip_duration, probe_video
 from tools.timing import estimate_sec
 
 STAGES = ("script", "visuals", "tts", "render")
+FILE_TYPES = ("stock", "archive")
+GENERATED_TYPES = ("map", "chart", "timeline")
+SOURCED_TYPES = ("chart", "timeline")
+VISUAL_TYPES = FILE_TYPES + GENERATED_TYPES
+LONG_VIDEO_SEC = 600
+LONG_MIN_CHAPTERS, LONG_MAX_CHAPTERS = 6, 10
+MIN_CHAPTERS = 3
 
 
 def validate_topics(data: dict) -> list[str]:
@@ -29,86 +36,137 @@ def validate_topics(data: dict) -> list[str]:
     return errs
 
 
+def duration_limits(tl: dict, config: dict) -> tuple[float, float]:
+    target = float(tl.get("target_sec") or config["target_sec"])
+    tol = float(config["duration_tolerance"])
+    return round(target * (1 - tol), 3), round(target * (1 + tol), 3)
+
+
+def _chapter_count(tl: dict, cfg: dict) -> list[str]:
+    n = len(tl.get("chapters") or [])
+    target = float(tl.get("target_sec") or cfg["target_sec"])
+    lo, hi = (LONG_MIN_CHAPTERS, LONG_MAX_CHAPTERS) if target >= LONG_VIDEO_SEC else (MIN_CHAPTERS, None)
+    if n < lo or (hi and n > hi):
+        need = f"{lo}–{hi}" if hi else f"минимум {lo}"
+        return [f"script: нужно {need} глав, найдено {n}"]
+    return []
+
+
 def _script(tl: dict, cfg: dict) -> list[str]:
-    errs = []
-    if tl.get("lang") not in ("ru", "en"):
-        errs.append(f"lang: должен быть 'ru' или 'en', найдено {tl.get('lang')!r}")
+    errs = _chapter_count(tl, cfg)
+    max_sec = float(cfg["max_scene_sec"])
+    chapters = tl.get("chapters") or []
+    for n, ch in enumerate(chapters, 1):
+        if not str(ch.get("title") or "").strip():
+            errs.append(f"глава {ch.get('id', n)}: пустое название")
     seen = set()
-    total = 0.0
-    for n, sc in enumerate(tl.get("scenes") or [], 1):
+    total = len(chapters) * float(cfg["render"]["card_sec"])
+    for sc in iter_scenes(tl):
         sid = sc.get("id")
-        if not isinstance(sid, int) or isinstance(sid, bool):
-            errs.append(f"scene {n}: id должен быть целым числом")
-        elif sid in seen:
+        if sid in seen:
             errs.append(f"scene {sid}: повторяющийся id")
-        else:
-            seen.add(sid)
-        label = sid if isinstance(sid, int) else n
+        seen.add(sid)
         vo = (sc.get("voiceover") or "").strip()
         if not vo:
-            errs.append(f"scene {label}: пустой voiceover")
+            errs.append(f"scene {sid}: пустой voiceover")
         else:
-            total += estimate_sec(vo)
-        if not (sc.get("stock_query") or "").strip():
-            errs.append(f"scene {label}: пустой stock_query")
-    mx = cfg.get("max_duration_sec", 60)
-    if total > mx:
-        errs.append(f"script: оценка {total:.1f} с превышает max_duration_sec={mx}")
+            est = estimate_sec(vo)
+            total += est
+            if est > max_sec:
+                errs.append(f"scene {sid}: реплика около {est:.0f} с, больше {max_sec:.0f} с, разбейте на две сцены")
+        vtype = (sc.get("visual") or {}).get("type")
+        if vtype not in VISUAL_TYPES:
+            errs.append(f"scene {sid}: неизвестный visual.type {vtype!r}")
+    lo, hi = duration_limits(tl, cfg)
+    if not lo <= total <= hi:
+        errs.append(f"script: оценка {total:.0f} с вне границ {lo:.0f}–{hi:.0f} с")
     return errs
 
 
-def _visuals(tl: dict) -> list[str]:
+def _repeats(tl: dict, field: str) -> list[str]:
+    owners: dict[str, list] = {}
+    for sc in iter_scenes(tl):
+        value = (sc.get("visual") or {}).get(field)
+        if value:
+            owners.setdefault(value, []).append(sc.get("id"))
+    return [f"сцены {', '.join(str(i) for i in ids)}: повтор кадра ({field}: {value})"
+            for value, ids in owners.items() if len(ids) > 1]
+
+
+def _visuals(tl: dict, sources: str) -> list[str]:
     errs = []
-    for n, sc in enumerate(tl.get("scenes") or [], 1):
-        label = sc.get("id", n)
-        clip = sc.get("clip")
-        if not clip:
-            errs.append(f"scene {label}: нет clip")
-            continue
-        for f in ("path", "source", "url", "license"):
-            if not str(clip.get(f) or "").strip():
-                errs.append(f"scene {label}: clip.{f} пустое")
-    return errs
+    for sc in iter_scenes(tl):
+        sid = sc.get("id")
+        v = sc.get("visual") or {}
+        vtype = v.get("type")
+        if vtype in FILE_TYPES:
+            for f in ("path", "source", "url", "license", "width", "height"):
+                if not str(v.get(f) or "").strip():
+                    errs.append(f"scene {sid}: visual.{f} пустое")
+            if v.get("width") and v.get("height") and v["width"] < v["height"]:
+                errs.append(f"scene {sid}: нужен горизонтальный кадр, а не {v['width']}x{v['height']}")
+        elif vtype in GENERATED_TYPES:
+            if not v.get("spec"):
+                errs.append(f"scene {sid}: нет visual.spec")
+            source = str(v.get("data_source") or "").strip()
+            if vtype in SOURCED_TYPES and (not source or source not in sources):
+                errs.append(f"scene {sid}: visual.data_source должен быть ссылкой из sources.md")
+        else:
+            errs.append(f"scene {sid}: неизвестный visual.type {vtype!r}")
+    return errs + _repeats(tl, "url") + _repeats(tl, "path")
 
 
 def _tts(tl: dict, durations: dict, cfg: dict) -> list[str]:
     errs = []
     pause = cfg.get("pause_sec", 0.3)
-    for n, sc in enumerate(tl.get("scenes") or [], 1):
-        label = sc.get("id", n)
+    max_sec = float(cfg["max_scene_sec"])
+    for sc in iter_scenes(tl):
+        sid = sc.get("id")
         sec = (sc.get("audio") or {}).get("sec")
         if not isinstance(sec, (int, float)) or sec <= 0:
-            errs.append(f"scene {label}: audio.sec должен быть > 0")
+            errs.append(f"scene {sid}: audio.sec должен быть > 0")
             continue
-        path = (sc.get("clip") or {}).get("path")
+        if sec > max_sec:
+            errs.append(f"scene {sid}: реплика {sec:.1f} с длиннее {max_sec:.0f} с, разбейте на две сцены")
+        path = (sc.get("visual") or {}).get("path")
         if path is None or path not in durations:
             continue
         need = sec + pause
         if durations[path] < need:
-            errs.append(f"scene {label}: клип {durations[path]:.1f} с короче нужных {need:.1f} с "
+            errs.append(f"scene {sid}: клип {durations[path]:.1f} с короче нужных {need:.1f} с "
                         f"(audio {sec} + пауза {pause})")
     return errs
 
 
+def _music(tl: dict, licenses: dict) -> list[str]:
+    errs = check_music(tl, licenses)
+    music = tl.get("music") or []
+    ids = {ch.get("id") for ch in tl.get("chapters") or []}
+    if music and min(m.get("from_chapter", 0) for m in music) != 1:
+        errs.append("музыка: первый трек должен начинаться с главы 1")
+    errs += [f"музыка: нет главы {m.get('from_chapter')}" for m in music if m.get("from_chapter") not in ids]
+    return errs
+
+
 def validate(tl: dict, stage: str, durations: dict[str, float] | None = None,
-             licenses: dict | None = None, config: dict | None = None) -> list[str]:
+             licenses: dict | None = None, config: dict | None = None, sources: str = "") -> list[str]:
     if stage not in STAGES:
         raise ValueError(f"unknown stage: {stage}")
     cfg = config if config is not None else load_config()
     if stage == "script":
         return _script(tl, cfg)
     if stage == "visuals":
-        return _visuals(tl)
+        return _visuals(tl, sources)
     if stage == "tts":
         return _tts(tl, durations or {}, cfg)
-    return check_music(tl, licenses or {})
+    return _music(tl, licenses or {})
 
 
 def check_final(path: Path, config: dict) -> list[str]:
     r = config.get("render", {})
     info = probe_video(Path(path))
     errs = []
-    w, h = r.get("width", 1080), r.get("height", 1920)
+    w, h = r["width"], r["height"]
     if (info["width"], info["height"]) != (w, h):
         errs.append(f"final: разрешение {info['width']}x{info['height']}, нужно {w}x{h}")
     fps = r.get("fps", 30)
@@ -139,9 +197,10 @@ def main(argv: list[str] | None = None) -> int:
         licenses = None
         if a.stage in ("visuals", "tts"):
             durations = {}
-            for sc in tl.get("scenes") or []:
-                p = (sc.get("clip") or {}).get("path")
-                if p:
+            for sc in iter_scenes(tl):
+                v = sc.get("visual") or {}
+                p = v.get("path")
+                if p and v.get("type") == "stock":
                     fp = Path(p) if Path(p).is_absolute() else run / p
                     try:
                         durations[p] = clip_duration(fp)
@@ -150,7 +209,9 @@ def main(argv: list[str] | None = None) -> int:
         if a.stage == "render":
             lic = Path("assets/music/LICENSES.md")
             licenses = parse_licenses(lic) if lic.exists() else {}
-        errs += validate(tl, a.stage, durations=durations, licenses=licenses, config=cfg)
+        src = run / "sources.md"
+        sources = src.read_text("utf-8") if src.exists() else ""
+        errs += validate(tl, a.stage, durations=durations, licenses=licenses, config=cfg, sources=sources)
     if a.final:
         try:
             errs += check_final(run / "final.mp4", load_config())

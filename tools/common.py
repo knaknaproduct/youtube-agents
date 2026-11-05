@@ -1,4 +1,6 @@
-"""Общие функции для инструментов SMM-агентов."""
+"""Общие функции для инструментов."""
+from __future__ import annotations
+
 import json
 import time
 from pathlib import Path
@@ -49,3 +51,17 @@ def save_timeline(run_dir: Path, tl: dict) -> None:
     (Path(run_dir) / "timeline.json").write_text(
         json.dumps(tl, ensure_ascii=False, indent=2), "utf-8"
     )
+
+
+def iter_scenes(tl: dict) -> list[dict]:
+    """Сцены всех глав по порядку: те же объекты, правки попадают в timeline."""
+    return [sc for ch in tl.get("chapters") or [] for sc in ch.get("scenes") or []]
+
+
+def find_scene(tl: dict, scene_id: str) -> dict:
+    scenes = iter_scenes(tl)
+    for sc in scenes:
+        if sc.get("id") == scene_id:
+            return sc
+    ids = ", ".join(str(sc.get("id")) for sc in scenes)
+    raise RuntimeError(f"В timeline.json нет сцены {scene_id} (есть: {ids})")

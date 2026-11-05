@@ -1,28 +1,28 @@
 pause_sec: 0.3
-target_sec: 30
-max_duration_sec: 60
+target_sec: 1200            # цель 20 минут
+duration_tolerance: 0.15    # допустимо от 17 до 23 минут
+max_scene_sec: 15           # реплика длиннее разбивается на две сцены
+min_free_gb: 10
 voices:
   ru: ru-RU-DmitryNeural
-  en: en-US-EmmaMultilingualNeural
 render:
-  width: 1080
-  height: 1920
+  width: 1920
+  height: 1080
   fps: 30
   target_lufs: -14            # громкость голоса в готовом ролике
-  music_below_voice_db: 12    # на сколько музыка тише голоса (меньше число = музыка громче)
+  music_below_voice_db: 12    # на сколько музыка тише голоса
   music_fade_out_sec: 2
-  safe_zone_px: 150
+  music_crossfade_sec: 3      # плавная смена треков
   transition: fade            # переход между сценами (любой тип ffmpeg xfade)
   transition_sec: 0.4
-  motion_zoom: 0.06           # плавный наезд и отъезд камеры, доля кадра
-  subtitle_font: Manrope ExtraBold
-  subtitle_size_px: 70
-  subtitle_outline_px: 5
-  subtitle_highlight: FFD400  # цвет произносимого слова
-  subtitle_margin_bottom_px: 400  # safe_zone_px is used as side margin (half, min 80)
-  cover_title_size_px: 150
-  cover_outline_px: 8
-  hook_size_px: 130           # заголовок первой сцены
-  hook_outline_px: 7
-  on_screen_size_px: 72       # крупный текст scenes[].on_screen вверху кадра (жирный)
-  on_screen_margin_top_px: 250  # отступ сверху = safe_zone_px + это значение
+  motion_zoom: 0.06           # плавный наезд на архивных изображениях, доля кадра
+  card_sec: 3                 # заставка главы
+  graphic_sec: 16             # длина клипа карты, графика, таймлайна
+  on_screen_sec: 4            # сколько держится ключевое слово в кадре
+  on_screen_size_px: 72
+  on_screen_outline_px: 4
+  on_screen_margin_px: 90
+  cover_width: 1280
+  cover_height: 720
+  cover_title_size_px: 110
+  cover_outline_px: 7

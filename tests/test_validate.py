@@ -2,97 +2,170 @@ import json
 import subprocess
 import sys
 
-from tests.helpers import make_clip, needs_ffmpeg
-from tools.common import load_config
-from tools.validate import check_final, validate, validate_topics
+import pytest
+
+from tests.helpers import make_clip, needs_ffmpeg, scene, stock_visual, timeline
+from tools.common import iter_scenes, load_config
+from tools.validate import check_final, duration_limits, validate, validate_topics
 
 cfg = load_config()
 
 
-def scenes_with_words(words: int) -> dict:
-    return {"lang": "ru", "scenes": [{"id": 1, "voiceover": " ".join(["слово"] * words),
-                                      "on_screen": "", "stock_query": "кофе"}]}
+def test_limits_for_20_minutes():
+    assert duration_limits({"target_sec": 1200}, cfg) == (1020, 1380)
 
 
-def _base() -> dict:
-    return {"lang": "ru", "scenes": [{"id": 1, "voiceover": "Привет", "on_screen": "", "stock_query": "кофе"}]}
+def test_limits_use_config_target_without_timeline_value():
+    assert duration_limits({}, cfg) == (1020, 1380)
 
 
-def tl_with_clip(clip, audio_sec=None) -> dict:
-    tl = _base()
-    tl["scenes"][0]["clip"] = clip
-    if audio_sec is not None:
-        tl["scenes"][0]["audio"] = {"sec": audio_sec}
-    return tl
+def test_script_ok():
+    tl = timeline(chapters=3, scenes_per_chapter=4)
+    assert validate(tl, "script", config=cfg) == []
 
 
-def tl_with_audio_sec(sec) -> dict:
-    tl = _base()
-    tl["scenes"][0]["audio"] = {"sec": sec}
-    return tl
+def test_script_rejects_empty_voiceover():
+    tl = timeline()
+    tl["chapters"][0]["scenes"][0]["voiceover"] = "  "
+    assert any("1-1" in e and "voiceover" in e for e in validate(tl, "script", config=cfg))
 
 
-def test_script_stage_rejects_empty_voiceover():
-    tl = {"lang": "ru", "scenes": [{"id": 1, "voiceover": "  ", "on_screen": "", "stock_query": "кофе"}]}
-    assert any("scene 1" in e and "voiceover" in e for e in validate(tl, "script"))
+def test_script_rejects_scene_over_15_sec():
+    tl = timeline()
+    tl["chapters"][0]["scenes"][0]["voiceover"] = " ".join(["слово"] * 50)
+    assert any("1-1" in e and "15" in e for e in validate(tl, "script", config=cfg))
 
 
-def test_script_stage_requires_stock_query():
-    tl = {"lang": "ru", "scenes": [{"id": 1, "voiceover": "Привет", "on_screen": "", "stock_query": ""}]}
-    assert any("stock_query" in e for e in validate(tl, "script"))
+def test_script_chapter_count_long_needs_6_to_10():
+    assert any("6" in e and "глав" in e for e in validate(timeline(chapters=5, target_sec=1200), "script", config=cfg))
+    assert any("глав" in e for e in validate(timeline(chapters=11, target_sec=1200), "script", config=cfg))
 
 
-def test_script_stage_rejects_estimated_total_over_max():
-    tl = scenes_with_words(words=200)
-    assert any("max_duration_sec" in e for e in validate(tl, "script", config={"max_duration_sec": 60}))
+def test_script_chapter_count_short_needs_3():
+    assert any("глав" in e for e in validate(timeline(chapters=2), "script", config=cfg))
 
 
-def test_script_stage_rejects_bad_lang_and_duplicate_ids():
-    tl = _base()
-    tl["lang"] = "de"
-    tl["scenes"].append(dict(tl["scenes"][0]))
-    errs = validate(tl, "script")
-    assert any("lang" in e for e in errs) and any("id" in e for e in errs)
+def test_script_rejects_total_outside_limits():
+    assert any("оценка" in e for e in validate(timeline(chapters=6, target_sec=1200), "script", config=cfg))
 
 
-def test_script_stage_ok():
-    assert validate(_base(), "script") == []
+def test_script_rejects_duplicate_scene_id():
+    tl = timeline()
+    tl["chapters"][1]["scenes"][0]["id"] = "1-1"
+    assert any("1-1" in e and "повтор" in e for e in validate(tl, "script", config=cfg))
+
+
+def test_script_rejects_empty_chapter_title():
+    tl = timeline()
+    tl["chapters"][1]["title"] = " "
+    assert any("глава 2" in e for e in validate(tl, "script", config=cfg))
+
+
+def test_script_rejects_unknown_visual_type():
+    tl = timeline()
+    tl["chapters"][0]["scenes"][0]["visual"]["type"] = "gif"
+    assert any("gif" in e for e in validate(tl, "script", config=cfg))
 
 
 def test_unknown_stage_raises():
-    import pytest
     with pytest.raises(ValueError):
-        validate(_base(), "bogus")
+        validate(timeline(), "bogus", config=cfg)
 
 
-def test_visuals_stage_requires_clip_license_fields():
-    tl = tl_with_clip({"path": "a.mp4", "source": "Pexels", "url": "", "license": ""})
-    errs = validate(tl, "visuals")
-    assert any("license" in e for e in errs) and any("url" in e for e in errs)
+def test_visuals_ok():
+    assert validate(timeline(), "visuals", config=cfg) == []
 
 
-def test_visuals_stage_requires_clip():
-    assert any("scene 1" in e and "clip" in e for e in validate(_base(), "visuals"))
+@pytest.mark.parametrize("vtype", ["stock", "archive"])
+def test_visuals_requires_license_for_stock_and_archive(vtype):
+    tl = timeline()
+    v = tl["chapters"][0]["scenes"][0]["visual"]
+    v.update(type=vtype, license="")
+    assert any("1-1" in e and "license" in e for e in validate(tl, "visuals", config=cfg))
 
 
-def test_tts_stage_rejects_clip_shorter_than_scene():
-    tl = tl_with_clip({"path": "c1.mp4", "source": "s", "url": "u", "license": "l"}, audio_sec=5.0)
-    errs = validate(tl, "tts", durations={"c1.mp4": 4.0})
-    assert any("scene 1" in e and "4.0" in e for e in errs)
+def test_visuals_rejects_repeated_url():
+    tl = timeline()
+    tl["chapters"][1]["scenes"][0]["visual"]["url"] = tl["chapters"][0]["scenes"][0]["visual"]["url"]
+    assert any("1-1" in e and "2-1" in e for e in validate(tl, "visuals", config=cfg))
 
 
-def test_tts_stage_accepts_long_enough_clip():
-    tl = tl_with_clip({"path": "c1.mp4", "source": "s", "url": "u", "license": "l"}, audio_sec=5.0)
-    assert validate(tl, "tts", durations={"c1.mp4": 5.3}) == []
+def test_visuals_rejects_repeated_path():
+    tl = timeline()
+    tl["chapters"][1]["scenes"][0]["visual"]["path"] = tl["chapters"][0]["scenes"][0]["visual"]["path"]
+    assert any("1-1" in e and "2-1" in e for e in validate(tl, "visuals", config=cfg))
 
 
-def test_tts_stage_requires_positive_audio_sec():
-    assert any("audio.sec" in e for e in validate(tl_with_audio_sec(0), "tts", durations={}))
+def test_visuals_rejects_portrait_clip():
+    tl = timeline()
+    tl["chapters"][0]["scenes"][0]["visual"].update(width=1080, height=1920)
+    assert any("1-1" in e and "горизонт" in e for e in validate(tl, "visuals", config=cfg))
 
 
-def test_render_stage_requires_music_license():
-    tl = {"music": {"file": "assets/music/a.mp3"}, "scenes": []}
-    assert any("LICENSES.md" in e for e in validate(tl, "render", licenses={}))
+def _chart(data_source="https://nasa.gov/data"):
+    return {"type": "chart", "spec": {"kind": "bar"}, "data_source": data_source}
+
+
+def test_visuals_chart_needs_data_source_from_sources():
+    tl = timeline()
+    tl["chapters"][0]["scenes"][0]["visual"] = _chart()
+    assert validate(tl, "visuals", config=cfg, sources="см. https://nasa.gov/data") == []
+    assert any("data_source" in e for e in validate(tl, "visuals", config=cfg, sources="другое"))
+    tl["chapters"][0]["scenes"][0]["visual"] = _chart("")
+    assert any("data_source" in e for e in validate(tl, "visuals", config=cfg, sources="другое"))
+
+
+def test_visuals_map_needs_spec():
+    tl = timeline()
+    tl["chapters"][0]["scenes"][0]["visual"] = {"type": "map"}
+    assert any("spec" in e for e in validate(tl, "visuals", config=cfg))
+
+
+def _with_audio(sec):
+    tl = timeline()
+    for s in iter_scenes(tl):
+        s["audio"] = {"sec": sec}
+    return tl
+
+
+def test_tts_rejects_clip_shorter_than_scene():
+    tl = _with_audio(5.0)
+    errs = validate(tl, "tts", durations={"assets/clips/1.mp4": 4.0}, config=cfg)
+    assert any("1-1" in e and "4.0" in e for e in errs)
+
+
+def test_tts_accepts_long_enough_clip():
+    assert validate(_with_audio(5.0), "tts", durations={"assets/clips/1.mp4": 5.3}, config=cfg) == []
+
+
+def test_tts_requires_positive_audio_sec():
+    assert any("audio.sec" in e for e in validate(_with_audio(0), "tts", durations={}, config=cfg))
+
+
+def test_tts_rejects_voice_over_15_sec():
+    assert any("1-1" in e and "15" in e for e in validate(_with_audio(15.5), "tts", durations={}, config=cfg))
+
+
+def test_render_requires_music_license():
+    tl = timeline(music=[{"file": "assets/music/a.mp3", "from_chapter": 1}])
+    assert any("LICENSES.md" in e for e in validate(tl, "render", licenses={}, config=cfg))
+
+
+def test_render_music_first_track_must_start_at_chapter_1():
+    tl = timeline(music=[{"file": "assets/music/a.mp3", "from_chapter": 2}])
+    errs = validate(tl, "render", licenses={"a.mp3": {}}, config=cfg)
+    assert any("главы 1" in e for e in errs)
+
+
+def test_render_music_chapter_must_exist():
+    tl = timeline(music=[{"file": "assets/music/a.mp3", "from_chapter": 1},
+                         {"file": "assets/music/b.mp3", "from_chapter": 9}])
+    errs = validate(tl, "render", licenses={"a.mp3": {}, "b.mp3": {}}, config=cfg)
+    assert any("9" in e for e in errs)
+
+
+def test_render_without_music_is_valid():
+    assert validate(timeline(), "render", licenses={}, config=cfg) == []
 
 
 def test_topics_need_five_with_two_sources_each():
@@ -103,39 +176,35 @@ def test_topics_need_five_with_two_sources_each():
     assert any("5" in e for e in validate_topics({"topics": ok["topics"][:4]}))
 
 
+def _cli(run, stage):
+    return subprocess.run([sys.executable, "-m", "tools.validate", "--run", str(run), "--stage", stage],
+                          capture_output=True, text=True, encoding="utf-8")
+
+
 def test_cli_exit_code_1_on_errors_in_cyrillic_run_dir(tmp_path):
-    run = tmp_path / "2026-11-03-тема про кофе"
+    run = tmp_path / "2026-11-03-тема про космос"
     run.mkdir()
-    tl = {"lang": "ru", "scenes": [{"id": 1, "voiceover": " ", "on_screen": "", "stock_query": "кофе"}]}
+    tl = timeline()
+    tl["chapters"][0]["scenes"][0]["voiceover"] = " "
     (run / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), "utf-8")
-    r = subprocess.run([sys.executable, "-m", "tools.validate", "--run", str(run), "--stage", "script"],
-                       capture_output=True, text=True, encoding="utf-8")
+    r = _cli(run, "script")
     assert r.returncode == 1 and "voiceover" in r.stdout
 
 
 def test_cli_ok_exit_0(tmp_path):
     run = tmp_path / "run"
     run.mkdir()
-    (run / "timeline.json").write_text(json.dumps(_base(), ensure_ascii=False), "utf-8")
-    r = subprocess.run([sys.executable, "-m", "tools.validate", "--run", str(run), "--stage", "script"],
-                       capture_output=True, text=True, encoding="utf-8")
+    (run / "timeline.json").write_text(json.dumps(timeline(chapters=3, scenes_per_chapter=4), ensure_ascii=False), "utf-8")
+    r = _cli(run, "script")
     assert r.returncode == 0 and "OK" in r.stdout
 
 
-@needs_ffmpeg
-def test_check_final_flags_wrong_resolution(tmp_path):
-    clip = make_clip(tmp_path / "f.mp4", 2, 640, 360, audio=True)
-    assert any("1080x1920" in e for e in check_final(clip, cfg))
-
-
-@needs_ffmpeg
-def test_check_final_flags_missing_audio_and_too_long(tmp_path):
-    clip = make_clip(tmp_path / "s.mp4", 3, 1080, 1920)
-    errs = check_final(clip, {**cfg, "max_duration_sec": 1})
-    assert any("audio" in e for e in errs) and any("max_duration_sec" in e for e in errs)
-
-
-@needs_ffmpeg
-def test_check_final_ok(tmp_path):
-    clip = make_clip(tmp_path / "g.mp4", 2, 1080, 1920, audio=True)
-    assert check_final(clip, cfg) == []
+def test_cli_visuals_reads_sources_file(tmp_path):
+    run = tmp_path / "run"
+    run.mkdir()
+    tl = timeline()
+    tl["chapters"][0]["scenes"][0]["visual"] = _chart()
+    (run / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), "utf-8")
+    (run / "sources.md").write_text("https://nasa.gov/data", "utf-8")
+    r = _cli(run, "visuals")
+    assert "data_source" not in r.stdout

@@ -61,46 +61,22 @@ class FakeProvider:
         return TTSResult(sec=sec, words=words)
 
 
-_TEXTS = {
-    "ru": ["Первая сцена про кофе", "Вторая сцена про зерна и вкус"],
-    "en": ["First scene about coffee", "Second scene about beans and taste"],
-}
+def scene(sid: str = "1-1", text: str = "Привет", vtype: str = "stock", **visual) -> dict:
+    return {"id": sid, "voiceover": text, "on_screen": "", "visual": {"type": vtype, "query": "space", **visual}}
 
 
-def prepare_run(run, lang: str) -> Path:
-    """Создаёт папку запуска с timeline (2 сцены), клипами и музыкой. Возвращает путь к LICENSES.md."""
-    run = Path(run)
-    (run / "assets" / "clips").mkdir(parents=True)
-    scenes = []
-    for i, text in enumerate(_TEXTS[lang], 1):
-        rel = f"assets/clips/scene_{i}.mp4"
-        make_clip(run / rel, 6)
-        scenes.append({
-            "id": i, "voiceover": text, "on_screen": f"Сцена {i}", "stock_query": "coffee",
-            "clip": {"path": rel, "source": "test", "url": "https://example.com",
-                     "license": "test", "attribution": ""},
-        })
-    music_dir = run / "music"
-    music_dir.mkdir()
-    track = make_tone(music_dir / "track.mp3", 30)
-    licenses = music_dir / "LICENSES.md"
-    licenses.write_text(
-        "| file | source | url | license | attribution_required | downloaded | screenshot |\n"
-        "|---|---|---|---|---|---|---|\n"
-        "| track.mp3 | test | https://example.com | test | no | 2026-11-03 | none.png |\n",
-        "utf-8")
-    tl = {"lang": lang, "platform": "reels", "target_sec": 30, "scenes": scenes,
-          "music": {"file": str(track)}}
-    (run / "timeline.json").write_text(_json.dumps(tl, ensure_ascii=False, indent=2), "utf-8")
-    return licenses
+def stock_visual(n: int = 1) -> dict:
+    return {"path": f"assets/clips/{n}.mp4", "source": "Pixabay", "url": f"https://example.com/{n}",
+            "license": "Pixabay Content License", "attribution": "", "width": 1920, "height": 1080}
 
 
-def durations_of(tl: dict, run) -> dict:
-    """{clip.path: длительность}, ключи как в timeline (как их ищет validate)."""
-    out = {}
-    for sc in tl.get("scenes") or []:
-        p = (sc.get("clip") or {}).get("path")
-        if p:
-            fp = Path(p) if Path(p).is_absolute() else Path(run) / p
-            out[p] = clip_duration(fp)
-    return out
+def timeline(chapters: int = 3, scenes_per_chapter: int = 1, target_sec: int = 120, **extra) -> dict:
+    """Timeline с главами; сцены со стоковыми кадрами и разными ссылками."""
+    out, n = [], 0
+    for c in range(1, chapters + 1):
+        scenes = []
+        for i in range(1, scenes_per_chapter + 1):
+            n += 1
+            scenes.append(scene(f"{c}-{i}", " ".join(["слово"] * 25), **stock_visual(n)))
+        out.append({"id": c, "title": f"Глава {c}", "scenes": scenes})
+    return {"channel": "science", "target_sec": target_sec, "music": [], "chapters": out, **extra}

@@ -22,7 +22,7 @@ def test_parse_licenses_handles_cyrillic_filenames(recs):
 
 
 def test_check_music_blocks_track_without_record():
-    errs = check_music({"music": {"file": "assets/music/нет.mp3"}}, {})
+    errs = check_music({"music": [{"file": "assets/music/нет.mp3", "from_chapter": 1}]}, {})
     assert len(errs) == 1 and "LICENSES.md" in errs[0] and "нет.mp3" in errs[0]
 
 
@@ -31,7 +31,7 @@ def test_check_music_passes_without_music_block():
 
 
 def test_attribution_lines_only_for_required(recs):
-    tl = {"music": {"file": "assets/music/тёплый джаз.mp3"}}
+    tl = {"music": [{"file": "assets/music/тёплый джаз.mp3", "from_chapter": 1}]}
     assert attribution_lines(tl, recs) == ["Music: тёплый джаз.mp3 (Incompetech, https://example.org/t)"]
     recs["тёплый джаз.mp3"]["attribution_required"] = False
     assert attribution_lines(tl, recs) == []
@@ -75,7 +75,7 @@ def test_unicode_normalization_matches_track(tmp_path, row_form, file_form):
     name = "тёплый йогурт.mp3"
     row = f"| {unicodedata.normalize(row_form, name)} | S | https://x | CC BY | yes | d | s |"
     recs = parse_licenses(_write(tmp_path, row))
-    tl = {"music": {"file": "assets/music/" + unicodedata.normalize(file_form, name)}}
+    tl = {"music": [{"file": "assets/music/" + unicodedata.normalize(file_form, name), "from_chapter": 1}]}
     assert unicodedata.normalize(file_form, name) != unicodedata.normalize(row_form, name)
     assert check_music(tl, recs) == []
     assert attribution_lines(tl, recs) == [f"Music: {unicodedata.normalize('NFC', name)} (S, https://x)"]
@@ -95,3 +95,34 @@ def test_attribution_required_unknown_value_raises(tmp_path, value):
     row = f"| a.mp3 | S | https://x | CC | {value} | d | s |"
     with pytest.raises(ValueError, match="L.md:3.*attribution_required"):
         parse_licenses(_write(tmp_path, row))
+
+
+def test_music_empty_list_is_valid():
+    assert check_music({"music": []}, {}) == []
+
+
+def test_every_music_track_needs_license(recs):
+    tl = {"music": [{"file": "assets/music/тёплый джаз.mp3", "from_chapter": 1},
+                    {"file": "assets/music/нет.mp3", "from_chapter": 3}]}
+    errs = check_music(tl, recs)
+    assert len(errs) == 1 and "нет.mp3" in errs[0]
+
+
+def _archive(url, author):
+    return {"visual": {"type": "archive", "source": "Wikimedia Commons", "url": url,
+                       "license": "CC BY 4.0", "attribution": author}}
+
+
+def test_attribution_has_music_and_visuals_without_duplicates(recs):
+    tl = {"music": [{"file": "assets/music/тёплый джаз.mp3", "from_chapter": 1},
+                    {"file": "assets/music/тёплый джаз.mp3", "from_chapter": 3}],
+          "chapters": [{"scenes": [_archive("https://c/1", "Анна"), _archive("https://c/1", "Анна")]}]}
+    assert attribution_lines(tl, recs) == [
+        "Music: тёплый джаз.mp3 (Incompetech, https://example.org/t)",
+        "Анна, Wikimedia Commons, CC BY 4.0 (https://c/1)"]
+
+
+def test_stock_authors_stay_out_of_attribution():
+    tl = {"music": [], "chapters": [{"scenes": [{"visual": {
+        "type": "stock", "source": "Pixabay", "url": "u", "license": "Pixabay", "attribution": "Боб"}}]}]}
+    assert attribution_lines(tl, {}) == []
