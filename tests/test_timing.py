@@ -57,7 +57,8 @@ def test_total_has_no_drift_over_150_scenes():
 def test_chapter_length_is_whole_frames():
     tl = timed([1.234, 2.345], [0.777])
     for ch in tl["chapters"]:
-        assert (ch["end"] - ch["start"]) * 30 == pytest.approx(round((ch["end"] - ch["start"]) * 30))
+        frames = (ch["end"] - ch["start"]) * 30  # время хранится с точностью до 1 мс
+        assert frames == pytest.approx(round(frames), abs=0.05)
 
 
 def test_scene_segments_are_frame_exact():

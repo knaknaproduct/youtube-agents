@@ -80,3 +80,32 @@ def timeline(chapters: int = 3, scenes_per_chapter: int = 1, target_sec: int = 1
             scenes.append(scene(f"{c}-{i}", " ".join(["слово"] * 25), **stock_visual(n)))
         out.append({"id": c, "title": f"Глава {c}", "scenes": scenes})
     return {"channel": "science", "target_sec": target_sec, "music": [], "chapters": out, **extra}
+
+
+def small_config(config: dict) -> dict:
+    """Маленький кадр и короткая заставка: сборка в тестах занимает секунды."""
+    return {**config, "retry_delay_sec": 0,
+            "render": {**config["render"], "width": 320, "height": 180, "card_sec": 1, "on_screen_size_px": 20}}
+
+
+def prepare_run(run, config: dict, chapters: int = 3) -> Path:
+    """Папка запуска с клипами, заставками, голосом и субтитрами. Возвращает путь к LICENSES.md."""
+    from tools.tts import synthesize_scenes
+    run = Path(run)
+    (run / "assets" / "clips").mkdir(parents=True)
+    (run / "assets" / "graphics").mkdir(parents=True)
+    tl = timeline(chapters=chapters)
+    for n, ch in enumerate(tl["chapters"], 1):
+        make_clip(run / f"assets/graphics/card_{ch['id']}.mp4", config["render"]["card_sec"], 320, 180)
+        sc = ch["scenes"][0]
+        sc["voiceover"] = "Реплика про космос"
+        sc["on_screen"] = f"Факт {n}"
+        make_clip(run / sc["visual"]["path"], 4, 320, 180)
+    (run / "timeline.json").write_text(_json.dumps(tl, ensure_ascii=False, indent=2), "utf-8")
+    synthesize_scenes(run, FakeProvider(real_audio=True), config)
+    licenses = run / "LICENSES.md"
+    licenses.write_text(
+        "| file | source | url | license | attribution_required | downloaded | screenshot |\n"
+        "|---|---|---|---|---|---|---|\n"
+        "| track.mp3 | test | https://example.com | test | no | 2026-11-05 | none.png |\n", "utf-8")
+    return licenses
