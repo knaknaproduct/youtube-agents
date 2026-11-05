@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from tools.common import effective_config, iter_scenes, load_config, load_timeline
+from tools.drawing import check_spec, text_measure
 from tools.licenses import check_music, parse_licenses
 from tools.probe import clip_duration, probe_video, stream_seconds
 from tools.timing import estimate_sec
@@ -101,8 +102,23 @@ def _repeats(tl: dict, field: str) -> list[str]:
             for value, ids in owners.items() if len(ids) > 1]
 
 
-def _visuals(tl: dict, sources: str) -> list[str]:
-    errs = []
+def _drawings(tl: dict, cfg: dict) -> list[str]:
+    """Брак рисованных кадров запуска с форматом."""
+    errs: list[str] = []
+    owners: dict[str, list] = {}
+    measure = None
+    for sc in iter_scenes(tl):
+        v = sc.get("visual") or {}
+        if v.get("type") != "drawing" or not v.get("spec"):
+            continue
+        measure = measure or text_measure(cfg["drawing_font_file"])
+        errs += [f"scene {sc.get('id')}: {e}" for e in check_spec(v["spec"], measure)]
+        owners.setdefault(json.dumps(v["spec"], sort_keys=True), []).append(sc.get("id"))
+    return errs + [f"повтор кадра в сценах: {', '.join(map(str, ids))}" for ids in owners.values() if len(ids) > 1]
+
+
+def _visuals(tl: dict, sources: str, cfg: dict) -> list[str]:
+    errs = _drawings(tl, cfg) if tl.get("format") else []
     for sc in iter_scenes(tl):
         sid = sc.get("id")
         v = sc.get("visual") or {}
@@ -164,7 +180,7 @@ def validate(tl: dict, stage: str, durations: dict[str, float] | None = None,
     if stage == "script":
         return _script(tl, cfg)
     if stage == "visuals":
-        return _visuals(tl, sources)
+        return _visuals(tl, sources, cfg)
     if stage == "tts":
         return _tts(tl, durations or {}, cfg)
     return _music(tl, licenses or {})

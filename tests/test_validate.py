@@ -293,3 +293,30 @@ def test_format_drawing_needs_spec():
     tl = _format_timeline()
     iter_scenes(tl)[0]["visual"].pop("spec")
     assert any("visual.spec" in e for e in validate(tl, "visuals", config=_format_cfg()))
+
+
+def _format_visuals(monkeypatch, specs):
+    monkeypatch.setattr("tools.validate.text_measure", lambda font: lambda s, size: len(s) * size * .5)
+    tl = _format_timeline()
+    scenes = iter_scenes(tl)
+    for sc, spec in zip(scenes, specs):
+        sc["visual"]["spec"] = spec
+    tl["chapters"][len(specs):] = []
+    return validate(tl, "visuals", config=_format_cfg())
+
+
+def test_same_drawing_twice_is_reported_with_both_scenes(monkeypatch):
+    spec = {"background": "plain", "items": []}
+    errs = _format_visuals(monkeypatch, [spec, dict(spec)])
+    assert any("повтор" in e and "1-1" in e for e in errs)
+
+
+def test_drawing_error_names_the_scene(monkeypatch):
+    errs = _format_visuals(monkeypatch, [{"background": "moon", "items": []}])
+    assert any(e.startswith("scene 1-1") and "moon" in e for e in errs)
+
+
+def test_map_scene_skips_drawing_checks(monkeypatch):
+    tl = _format_timeline("map")
+    monkeypatch.setattr("tools.validate.text_measure", lambda font: lambda s, size: 0)
+    assert not any("неизвестно" in e for e in validate(tl, "visuals", config=_format_cfg()))

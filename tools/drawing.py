@@ -1,13 +1,17 @@
 """Рисованные кадры: описание сцены превращается в SVG."""
 from __future__ import annotations
 
+import argparse
 import base64
 import hashlib
 import random
 import shutil
 import subprocess
+import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Callable
 from xml.sax.saxutils import escape
 
 FRAME_W, FRAME_H = 1920, 1080
@@ -26,6 +30,9 @@ HIP = (0, -110)
 BUBBLE_SIZE = 54
 BOARD_SIZE = 62
 BOARD_TITLE_RATIO = 1.22
+TEXT_PADDING = 20
+FRAME_EDGE_SHARE = 0.10  # столько ширины фигуры может уйти за край кадра
+SHEET_COLUMNS, SHEET_ROWS, SHEET_W, SHEET_H, SHEET_LABEL_PX = 4, 3, 480, 270, 28
 PANEL_TOP, PANEL_BOTTOM, PANEL_MARGIN, PANEL_GAP = 120, 1020, 40, 40
 
 ARMS = {
@@ -332,3 +339,183 @@ def render_png(svg: str, out: Path, attempts: int = 3) -> Path:
 
 def render_drawing(spec: dict, font: str, out: Path) -> Path:
     return render_png(compile_svg(spec, font), out)
+
+
+def text_measure(font_file: str) -> Callable[[str, int], float]:
+    """Ширина строки в пикселях кадра."""
+    from PIL import ImageFont
+
+    from tools.channels import FONT_DIR
+
+    path = str(FONT_DIR / font_file)
+    fonts: dict[int, ImageFont.FreeTypeFont] = {}
+
+    def measure(text: str, size: int) -> float:
+        if size not in fonts:
+            fonts[size] = ImageFont.truetype(path, size)
+        return fonts[size].getlength(str(text))
+
+    return measure
+
+
+def _figure_errors(item: dict) -> list[str]:
+    errs = []
+    arms = item.get("arms") or ("down", "down")
+    for name in arms:
+        if name not in ARMS:
+            errs.append(f"неизвестно: поза руки {name!r}")
+    for value, allowed, what in ((item.get("legs", "stand"), LEGS, "поза ног"),
+                                 (item.get("mood", "neutral"), MOODS, "настроение")):
+        if value not in allowed:
+            errs.append(f"неизвестно: {what} {value!r}")
+    if item.get("hat") and item["hat"] not in HATS:
+        errs.append(f"неизвестно: шапка {item['hat']!r}")
+    if errs:
+        return errs
+    scale = item.get("scale", 1)
+    half_w = max([HEAD_R] + [abs(ARMS[name][1][0]) for name in arms]) * scale
+    left, right = item["x"] - half_w, item["x"] + half_w
+    outside = max(0, -left) + max(0, right - FRAME_W)
+    if outside > FRAME_EDGE_SHARE * 2 * half_w:
+        errs.append(f"фигура вышла за край кадра: x={item['x']}")
+    return errs
+
+
+def _on_head(tip, figures: list[dict]) -> bool:
+    for item in figures:
+        scale = item.get("scale", 1)
+        dx, dy = tip[0] - item["x"], tip[1] - (item["y"] + HEAD_Y * scale)
+        if dx * dx + dy * dy < (HEAD_R * scale) ** 2:
+            return True
+    return False
+
+
+def _bubble_errors(item: dict, measure, figures: list[dict]) -> list[str]:
+    size = item.get("size", BUBBLE_SIZE)
+    lines = item.get("lines") or []
+    errs = []
+    if any(measure(line, size) > item["w"] - 2 * TEXT_PADDING for line in lines) or len(lines) * size * 1.22 > item["h"]:
+        errs.append(f"текст не влезает в облачко: {lines[0] if lines else ''}")
+    if _on_head(item["tip"], figures):
+        errs.append("хвост реплики заходит на голову")
+    return errs
+
+
+def _board_errors(item: dict, measure) -> list[str]:
+    size = item.get("size", BOARD_SIZE)
+    title_size = round(size * BOARD_TITLE_RATIO)
+    rows = item.get("rows") or []
+    bottom = title_size * 1.4 + size * 2.1 + (len(rows) - 1) * size * 1.9 + size * .5
+    wide = measure(item.get("title", ""), title_size) > item["w"] - 2 * TEXT_PADDING
+    for row in rows:
+        wide = wide or sum(measure(cell, size) for cell in row[:2]) > item["w"] - 120 - TEXT_PADDING
+    if wide or (rows and bottom > item["h"]):
+        return [f"текст не влезает в табличку: {item.get('title', '')}"]
+    return []
+
+
+def _items_errors(items: list, measure, root: Path) -> list[str]:
+    errs = []
+    figures = [i for i in items or [] if i.get("kind") in ("hero", "person")]
+    for item in items or []:
+        kind = item.get("kind")
+        try:
+            if kind not in ITEM_KINDS:
+                errs.append(f"неизвестно: элемент {kind!r}")
+            elif kind in ("hero", "person"):
+                errs += _figure_errors(item)
+            elif kind == "bubble":
+                errs += _bubble_errors(item, measure, figures)
+            elif kind == "board":
+                errs += _board_errors(item, measure)
+            elif kind == "prop" and not (Path(root) / "props" / f"{item['name']}.svg").is_file():
+                errs.append(f"неизвестно: предмет {item['name']!r}")
+            elif kind == "svg":
+                ET.fromstring(f'<g xmlns="http://www.w3.org/2000/svg">{item["markup"]}</g>')
+        except KeyError as e:
+            errs.append(f"{kind}: нет поля {e}")
+        except ET.ParseError as e:
+            errs.append(f"svg: неверная разметка: {e}")
+    return errs
+
+
+def _background_errors(name: str, root: Path) -> list[str]:
+    folder = Path(root) / "backgrounds"
+    if (folder / f"{name}.jpg").is_file() or (folder / f"{name}.svg").is_file():
+        return []
+    return [f"неизвестно: фон {name!r}"]
+
+
+def check_spec(spec: dict, measure: Callable[[str, int], float], root: Path = LIBRARY) -> list[str]:
+    """Брак, который видно по описанию, без рисования."""
+    if spec.get("panels"):
+        errs = []
+        for panel in spec["panels"]:
+            errs += _background_errors(panel.get("background", "plain"), root)
+            errs += _items_errors(panel.get("items"), measure, root)
+        return errs
+    return _background_errors(spec.get("background", "plain"), root) + _items_errors(spec.get("items"), measure, root)
+
+
+def _thumbnail(run_dir: Path, visual: dict):
+    from PIL import Image
+
+    path = Path(visual["path"]) if Path(visual["path"]).is_absolute() else Path(run_dir) / visual["path"]
+    if path.suffix.lower() != ".mp4":
+        return Image.open(path).convert("RGB")
+    with tempfile.TemporaryDirectory() as tmp:
+        frame = Path(tmp) / "frame.png"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-sseof", "-0.2", "-i", str(path), "-frames:v", "1",
+                        str(frame)], check=True, capture_output=True)
+        return Image.open(frame).convert("RGB").copy()
+
+
+def make_sheets(run_dir: Path, per_sheet: int = 12) -> list[Path]:
+    """Листы кадров с номерами сцен для просмотра глазами."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    from tools.common import iter_scenes, load_timeline
+
+    run_dir = Path(run_dir)
+    folder = run_dir / "assets" / "graphics" / "sheets"
+    folder.mkdir(parents=True, exist_ok=True)
+    shown = []
+    for scene in iter_scenes(load_timeline(run_dir)):
+        try:
+            shown.append((scene["id"], _thumbnail(run_dir, scene["visual"])))
+        except (KeyError, OSError, subprocess.SubprocessError):
+            print(f"нет кадра: сцена {scene['id']}")
+    font = ImageFont.load_default(size=SHEET_LABEL_PX)
+    sheets = []
+    for n, start in enumerate(range(0, len(shown), per_sheet), 1):
+        sheet = Image.new("RGB", (SHEET_COLUMNS * SHEET_W, SHEET_ROWS * SHEET_H), "white")
+        painter = ImageDraw.Draw(sheet)
+        for i, (scene_id, image) in enumerate(shown[start:start + per_sheet]):
+            x, y = i % SHEET_COLUMNS * SHEET_W, i // SHEET_COLUMNS * SHEET_H
+            sheet.paste(image.resize((SHEET_W, SHEET_H)), (x, y))
+            painter.rectangle((x, y, x + 96, y + SHEET_LABEL_PX + 8), fill="black")
+            painter.text((x + 6, y + 2), scene_id, fill="white", font=font)
+        out = folder / f"sheet_{n:02d}.jpg"
+        sheet.save(out, quality=88)
+        sheets.append(out)
+    return sheets
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Листы рисованных кадров запуска")
+    ap.add_argument("--run", required=True)
+    ap.add_argument("--sheets", action="store_true", help="собрать листы по 12 кадров")
+    args = ap.parse_args(argv)
+    if not args.sheets:
+        ap.error("укажите --sheets")
+    try:
+        for path in make_sheets(Path(args.run)):
+            print(path)
+    except (OSError, ValueError, KeyError) as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

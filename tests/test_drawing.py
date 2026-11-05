@@ -1,11 +1,14 @@
 """Рисунки стикмена: описание кадра превращается в SVG."""
+import json
 import xml.etree.ElementTree as ET
 
 import pytest
 from PIL import Image
 
+from tests.helpers import needs_ffmpeg
+
 import tools.drawing as drawing
-from tools.drawing import chrome_path, compile_svg, library_digest, render_png
+from tools.drawing import check_spec, chrome_path, compile_svg, library_digest, make_sheets, render_png
 
 SPEC = {"background": "plain", "items": [
     {"kind": "hero", "x": 500, "y": 900, "scale": 1, "mood": "shock"},
@@ -115,3 +118,101 @@ def test_jpg_background_works_inside_panels(tmp_path):
 def test_hero_wears_tunic_and_stands_on_a_shadow():
     svg = compile_svg({"background": "plain", "items": [{"kind": "hero", "x": 1, "y": 2}]}, "Neucha")
     assert drawing.HERO_TUNIC in svg and 'class="shadow"' in svg
+
+
+def half(s, size):
+    return len(s) * size * .5
+
+
+HERO = {"kind": "hero", "x": 500, "y": 900, "scale": 1}
+
+
+def errs(*items, background="plain"):
+    return check_spec({"background": background, "items": list(items)}, half)
+
+
+def test_good_frame_has_no_errors():
+    assert errs(HERO) == []
+
+
+def test_jpg_background_is_known(tmp_path):
+    assert check_spec({"background": "street", "items": []}, half, _library(tmp_path)) == []
+
+
+def test_unknown_names_are_reported():
+    assert errs(dict(HERO, mood="angry")) and errs(HERO, background="moon")
+    assert errs({"kind": "prop", "name": "nope", "x": 1, "y": 1})
+    assert errs({"kind": "dragon"}) and errs(dict(HERO, arms=["wings", "down"]))
+
+
+def test_broken_svg_markup_is_reported():
+    assert errs({"kind": "svg", "markup": "<g>"})
+
+
+def test_long_text_does_not_fit_bubble():
+    b = {"kind": "bubble", "x": 0, "y": 0, "w": 200, "h": 100, "tip": [100, 200], "lines": ["о" * 60]}
+    assert any("не влезает" in e for e in errs(b))
+
+
+def test_too_many_lines_do_not_fit_bubble():
+    b = {"kind": "bubble", "x": 0, "y": 0, "w": 900, "h": 80, "tip": [100, 200], "lines": ["да", "да", "да"]}
+    assert any("не влезает" in e for e in errs(b))
+
+
+def test_board_rows_below_its_edge_are_reported():
+    b = {"kind": "board", "x": 0, "y": 0, "w": 900, "h": 220, "title": "Да", "rows": [["а"], ["б"], ["в"]]}
+    assert any("не влезает" in e for e in errs(b))
+
+
+def test_bubble_tip_on_head_is_reported():
+    b = {"kind": "bubble", "x": 0, "y": 0, "w": 900, "h": 100, "tip": [500, 570], "lines": ["да"]}
+    assert any("голов" in e for e in errs(HERO, b))
+
+
+def test_figure_off_frame_by_more_than_ten_percent():
+    assert errs(dict(HERO, x=-60)) and not errs(dict(HERO, x=160))
+
+
+def test_checks_look_inside_panels():
+    b = {"kind": "bubble", "x": 0, "y": 0, "w": 200, "h": 100, "tip": [100, 200], "lines": ["о" * 60]}
+    assert check_spec({"panels": [{"title": "1", "background": "plain", "items": [b]}]}, half)
+
+
+def _sheet_run(tmp_path, count, missing=()):
+    run = tmp_path / "run"
+    folder = run / "assets" / "graphics"
+    folder.mkdir(parents=True)
+    scenes = []
+    for i in range(1, count + 1):
+        scenes.append({"id": f"1-{i}", "visual": {"type": "drawing", "path": f"assets/graphics/d{i}.png"}})
+        if i not in missing:
+            Image.new("RGB", (192, 108), "green").save(folder / f"d{i}.png")
+    (run / "timeline.json").write_text(json.dumps({"chapters": [{"id": 1, "scenes": scenes}]}), "utf-8")
+    return run
+
+
+def test_sheets_hold_twelve_frames(tmp_path):
+    sheets = make_sheets(_sheet_run(tmp_path, 13))
+    assert len(sheets) == 2 and all(p.exists() for p in sheets)
+    assert sheets[0].parent.name == "sheets"
+
+
+def test_sheet_labels_scene(tmp_path):
+    sheet = make_sheets(_sheet_run(tmp_path, 1))[0]
+    box = Image.open(sheet).convert("RGB").crop((0, 0, 100, 40))
+    assert box.getcolors(100000) and len(box.getcolors(100000)) > 2
+
+
+def test_missing_frame_does_not_stop_sheets(tmp_path, capsys):
+    make_sheets(_sheet_run(tmp_path, 3, missing=(2,)))
+    assert "1-2" in capsys.readouterr().out
+
+
+@needs_ffmpeg
+def test_map_clip_gets_on_the_sheet(tmp_path, make_clip):
+    run = _sheet_run(tmp_path, 1)
+    tl = json.loads((run / "timeline.json").read_text("utf-8"))
+    make_clip(run / "assets/graphics/map.mp4", 1, 320, 180)
+    tl["chapters"][0]["scenes"].append({"id": "1-2", "visual": {"type": "map", "path": "assets/graphics/map.mp4"}})
+    (run / "timeline.json").write_text(json.dumps(tl), "utf-8")
+    assert len(make_sheets(run)) == 1
