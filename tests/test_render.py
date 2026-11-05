@@ -227,7 +227,8 @@ def _drawing_chapter(run, spec=None):
 
 def test_drawing_is_shown_as_still_with_camera_move(run):
     cmd = build_chapter_cmd(_drawing_chapter(run), run, cfg, run / "a.ass", run / "o.mp4")
-    assert "-loop" in cmd and "zoompan" in " ".join(cmd)
+    joined = " ".join(cmd)
+    assert "-loop" in cmd and "perspective=" in joined and "zoompan" not in joined
 
 
 def test_fingerprint_changes_with_drawing_spec(run):

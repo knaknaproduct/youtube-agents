@@ -21,7 +21,6 @@ from tools.validate import validate as validate_stage
 
 DEFAULT_LICENSES = Path("assets/music/LICENSES.md")
 STILL_TYPES = ("archive", "drawing")  # неподвижные картинки с наездом камеры
-MOTION_SCALE = 2  # zoompan считает целыми пикселями: запас размера убирает дрожание
 SAMPLE_RATE = 48000
 NO_LIBASS = ("ваш ffmpeg собран без субтитров (нет фильтра subtitles, нужна libass). "
              "Поставьте полную версию: brew install ffmpeg-full и добавьте её в PATH "
@@ -63,11 +62,14 @@ def chapter_file(run_dir: Path, chapter: dict) -> Path:
     return Path(run_dir) / "chapters" / f"{int(chapter['id']):02d}.mp4"
 
 
-def _zoom_filter(i: int, sec: float, zoom: float, w: int, h: int, fps: int) -> str:
-    """Чётные сцены наезжают, нечётные отъезжают: ролик не дёргается в одну сторону."""
+def _zoom_filter(i: int, sec: float, zoom: float, fps: int) -> str:
+    """Чётные сцены наезжают, нечётные отъезжают: ролик не дёргается в одну сторону.
+    perspective считает дробные координаты: zoompan округляет их, и кадр дрожит."""
     frames = max(1, round(sec * fps))
-    z = f"1+{zoom}*on/{frames}" if i % 2 == 0 else f"1+{zoom}-{zoom}*on/{frames}"
-    return f"zoompan=z='{z}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s={w}x{h}:fps={fps}"
+    move = f"{zoom / 2}*(in/{frames})" if i % 2 == 0 else f"{zoom / 2}*(1-in/{frames})"
+    return (f"perspective=x0='W*{move}':y0='H*{move}':x1='W*(1-{move})':y1='H*{move}':"
+            f"x2='W*{move}':y2='H*(1-{move})':x3='W*(1-{move})':y3='H*(1-{move})':"
+            "interpolation=cubic:eval=frame")
 
 
 def _transition_filters(segs: list[float], kind: str, fade: float) -> list[str]:
@@ -107,9 +109,8 @@ def build_chapter_cmd(chapter: dict, run_dir: Path, config: dict, ass_path: Path
         if visual["type"] in STILL_TYPES:
             cmd += ["-loop", "1", "-framerate", str(fps), "-t", _num(sec), "-i", path]
             filters.append(
-                f"[{i}:v]scale={MOTION_SCALE * w}:{MOTION_SCALE * h}:force_original_aspect_ratio=increase,"
-                f"crop={MOTION_SCALE * w}:{MOTION_SCALE * h},setsar=1,"
-                f"{_zoom_filter(i, sec, float(r['motion_zoom']), w, h, fps)},"
+                f"[{i}:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,format=yuv444p,"
+                f"{_zoom_filter(i, sec, float(r['motion_zoom']), fps)},"
                 f"trim=duration={_num(sec)},setpts=PTS-STARTPTS,format=yuv420p,setsar=1[v{i}]")
         else:
             cmd += ["-t", _num(sec), "-i", path]
