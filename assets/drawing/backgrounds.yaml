@@ -1,0 +1,48 @@
+burning_village:
+  date: '2026-11-05'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval village burning at night, thatched houses in flames, smoke, dark
+    sky, moon, muddy road
+castle_gate:
+  date: '2026-11-05'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: stone castle gate with drawbridge and towers, moat, flags, morning light
+farmland:
+  date: '2026-11-05'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval farmland, peasant huts, wheat fields, windmill, distant castle,
+    sunny day
+great_hall:
+  date: '2026-11-05'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: grand medieval castle great hall interior, long wooden table, banners, stone
+    pillars, fireplace, torches
+market_street:
+  date: '2026-11-05'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: detailed medieval market street with timber-framed houses, cobblestones,
+    market stalls, barrels, distant castle on a hill, sunny blue sky with clouds
+scriptorium:
+  date: '2026-11-05'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval monastery scriptorium interior, stone arches, wooden desks with
+    open manuscripts, candles, tall bookshelves, warm candle light
+siege_camp:
+  date: '2026-11-05'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval siege camp outside castle walls, tents, trebuchet, wooden palisade,
+    smoke, dramatic sky
+town_square_night:
+  date: '2026-11-05'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval town square at night, stars, timber houses, stone fountain, lanterns
+university_court:
+  date: '2026-11-05'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: medieval university courtyard, stone arcade, students benches, books, trees,
+    Italian town
+viking_shore:
+  date: '2026-11-05'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: viking longships at a rocky northern shore, grey sea, cliffs, small monastery
+    on the hill, stormy sky

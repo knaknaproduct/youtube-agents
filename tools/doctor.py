@@ -80,6 +80,15 @@ def check_stock_key() -> Check:
                  "(бесплатно на https://pixabay.com/api/docs/)")
 
 
+def check_cloudflare_keys() -> Check:
+    missing = [n for n in ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN")
+               if not (os.environ.get(n, "").strip() or read_dotenv_key(n))]
+    if missing:
+        return Check(False, f"ключи Cloudflare для фонов: нет {', '.join(missing)}",
+                     "впишите их в .env, шаблон в .env.example")
+    return Check(True, "ключи Cloudflare для фонов")
+
+
 def check_geo() -> Check:
     if GEO_FILE.is_file():
         return Check(True, "данные для карт")
@@ -172,6 +181,7 @@ def run_checks() -> list[Check]:
         check_binary("ffprobe"),
         check_subtitles(),
         check_stock_key(),
+        check_cloudflare_keys(),
         check_config(),
         check_geo(),
         check_channels(),

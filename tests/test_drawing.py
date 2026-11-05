@@ -87,3 +87,31 @@ def test_failed_redraw_keeps_previous_picture(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         render_png("<svg/>", out, attempts=1)
     assert out.read_bytes() == b"old"
+
+
+def _library(tmp_path):
+    (tmp_path / "backgrounds").mkdir()
+    (tmp_path / "props").mkdir()
+    (tmp_path / "backgrounds" / "plain.svg").write_text('<g id="vector"/>', "utf-8")
+    Image.new("RGB", (32, 18), "red").save(tmp_path / "backgrounds" / "street.jpg")
+    return tmp_path
+
+
+def test_jpg_background_is_embedded_outside_the_wobble_filter(tmp_path):
+    svg = compile_svg({"background": "street", "items": []}, "Neucha", _library(tmp_path))
+    assert svg.index("data:image/jpeg;base64,") < svg.index('filter="url(#ink)"')
+
+
+def test_svg_background_still_goes_through_the_filter(tmp_path):
+    svg = compile_svg({"background": "plain", "items": []}, "Neucha", _library(tmp_path))
+    assert svg.index('filter="url(#ink)"') < svg.index('id="vector"')
+
+
+def test_jpg_background_works_inside_panels(tmp_path):
+    spec = {"panels": [{"title": "1", "background": "street", "items": []}]}
+    assert "data:image/jpeg;base64," in compile_svg(spec, "Neucha", _library(tmp_path))
+
+
+def test_hero_wears_tunic_and_stands_on_a_shadow():
+    svg = compile_svg({"background": "plain", "items": [{"kind": "hero", "x": 1, "y": 2}]}, "Neucha")
+    assert drawing.HERO_TUNIC in svg and 'class="shadow"' in svg

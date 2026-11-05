@@ -1,6 +1,7 @@
 """Рисованные кадры: описание сцены превращается в SVG."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import random
 import shutil
@@ -16,11 +17,13 @@ CHROME_TIMEOUT_SEC = 120
 INK = "#1b1712"
 PAPER = "#f5efe0"
 SCARF = "#e0a92e"
+HERO_TUNIC = "#7d9a5b"
+BELT = "#5a3a24"
 
 HEAD_Y, HEAD_R = -330, 105
 SHOULDER = (0, -205)
 HIP = (0, -110)
-BUBBLE_SIZE = 46
+BUBBLE_SIZE = 54
 BOARD_SIZE = 62
 BOARD_TITLE_RATIO = 1.22
 PANEL_TOP, PANEL_BOTTOM, PANEL_MARGIN, PANEL_GAP = 120, 1020, 40, 40
@@ -109,8 +112,8 @@ def _figure(item: dict, hero: bool) -> str:
     arms = item.get("arms") or ("down", "down")
     legs = _need(item.get("legs", "stand"), LEGS, "поза ног")
     mood = _need(item.get("mood", "neutral"), MOODS, "настроение")
-    tunic, hat = item.get("tunic"), item.get("hat")
-    g = []
+    tunic, hat = item.get("tunic") or (HERO_TUNIC if hero else None), item.get("hat")
+    g = ['<ellipse class="shadow" cx="0" cy="6" rx="86" ry="15" fill="#2a2018" opacity=".3"/>']
     if legs == "sit":
         g.append(_poly([SHOULDER, (0, -70), (98, -80), (108, 0), (140, 0)]))
         g.append(_poly([(0, -70), (64, -66), (72, 0), (104, 0)]))
@@ -120,12 +123,16 @@ def _figure(item: dict, hero: bool) -> str:
             toe = 28 if foot[0] >= 0 else -28
             g.append(_poly([HIP, knee, foot, (foot[0]+toe, foot[1])]))
     if tunic:
-        g.append(f'<path d="M-46 -222h92l36 158h-164z" fill="{escape(tunic)}" stroke="{INK}" stroke-width="8"/>')
+        g.append(f'<path d="M-44-226h88l40 170c-30 16-138 16-168 0z" fill="{escape(tunic)}" stroke="{INK}" stroke-width="7"/>'
+                 '<path d="M6-224l28 168c18-2 32-6 50-12l-40-156z" fill="#000" opacity=".16"/>'
+                 f'<path d="M-62-130q62 18 124 0" fill="none" stroke="{BELT}" stroke-width="12"/>'
+                 f'<rect x="-11" y="-132" width="22" height="20" fill="#d8b24a" stroke="{INK}" stroke-width="3"/>')
     for side, name in zip((1, -1), arms):
         (ex, ey), (hx, hy) = ARMS[_need(name, ARMS, "поза руки")]
         g.append(_poly([SHOULDER, (ex * side, ey), (hx * side, hy)]))
         g.append(f'<circle cx="{hx * side}" cy="{hy}" r="15" fill="{INK}"/>')
     g.append(f'<circle cx="0" cy="{HEAD_Y}" r="{HEAD_R}" fill="#fff" stroke="{INK}" stroke-width="10"/>')
+    g.append(f'<path d="M40 {HEAD_Y-100}a105 105 0 0 1 8 196c56-30 64-140-8-196z" fill="#c9c2b6" opacity=".55"/>')
     g.append(_face(mood, hero, item.get("look") or (0, 0)))
     if hero:
         g.append(f'<path d="M-82 -240c44 28 120 28 164 0l8 42c-54 28-126 26-178 0z" fill="{SCARF}" '
@@ -188,6 +195,16 @@ def _board(item: dict) -> tuple[str, str]:
     return shape, text
 
 
+def _background(root: Path, name: str) -> tuple[str, str]:
+    """Картинка и рисованная часть фона: картинке фильтр неровной линии не нужен."""
+    picture = Path(root) / "backgrounds" / f"{name}.jpg"
+    if picture.is_file():
+        data = base64.b64encode(picture.read_bytes()).decode("ascii")
+        return (f'<image href="data:image/jpeg;base64,{data}" width="{FRAME_W}" height="{FRAME_H}" '
+                'preserveAspectRatio="xMidYMid slice"/>'), ""
+    return "", _library_file(root, "backgrounds", name, "фон")
+
+
 def _library_file(root: Path, folder: str, name: str, what: str) -> str:
     path = Path(root) / folder / f"{name}.svg"
     if not path.is_file():
@@ -232,7 +249,7 @@ def _panels(panels: list, root: Path) -> tuple[str, str]:
     text = []
     h = PANEL_BOTTOM - PANEL_TOP
     for i, (panel, (x, w)) in enumerate(zip(panels, panel_boxes(len(panels)))):
-        back = _library_file(root, "backgrounds", panel.get("background", "plain"), "фон")
+        back = "".join(_background(root, panel.get("background", "plain")))
         body, words = _items(panel.get("items"), root)
         drawing.append(
             f'<clipPath id="panel{i}"><rect x="{x}" y="{PANEL_TOP}" width="{w}" height="{h}"/></clipPath>'
@@ -244,16 +261,17 @@ def _panels(panels: list, root: Path) -> tuple[str, str]:
 
 
 def compile_svg(spec: dict, font: str, root: Path = LIBRARY) -> str:
+    picture = ""
     if spec.get("panels"):
         drawing, text = _panels(spec["panels"], root)
     else:
-        back = _library_file(root, "backgrounds", spec.get("background", "plain"), "фон")
+        picture, back = _background(root, spec.get("background", "plain"))
         body, text = _items(spec.get("items"), root)
         drawing = back + body
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{FRAME_W}" height="{FRAME_H}" viewBox="0 0 {FRAME_W} {FRAME_H}"><defs>
 <filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter>
 <filter id="paper"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="3"/><feColorMatrix values="0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.15  0 0 0 0.09 0"/></filter>
-</defs><rect width="{FRAME_W}" height="{FRAME_H}" fill="{PAPER}"/>
+</defs><rect width="{FRAME_W}" height="{FRAME_H}" fill="{PAPER}"/>{picture}
 <g filter="url(#ink)" stroke-linejoin="round" stroke-linecap="round">{drawing}</g>
 <g font-family="{escape(font)}" fill="{INK}">{text}</g>
 <rect width="{FRAME_W}" height="{FRAME_H}" filter="url(#paper)"/></svg>'''

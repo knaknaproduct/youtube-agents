@@ -21,6 +21,8 @@ def all_ok(monkeypatch, tmp_path):
     monkeypatch.setattr(d, "ffmpeg_has_subtitles", lambda: True)
     monkeypatch.setattr(d, "chrome_path", lambda: tmp_path / "chrome")
     monkeypatch.setenv("PIXABAY_API_KEY", SECRET)
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", SECRET)
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", SECRET)
     monkeypatch.setattr(d, "FONT_DIR", tmp_path / "fonts")
     (tmp_path / "fonts").mkdir()
     for channel in ("science", "history", "business"):
@@ -38,7 +40,7 @@ def all_ok(monkeypatch, tmp_path):
 def test_all_ok_exit_0_and_key_value_never_printed(all_ok, capsys):
     assert d.main() == 0
     out = capsys.readouterr().out
-    assert "❌" not in out and out.count("✅") == 14
+    assert "❌" not in out and out.count("✅") == 15
     assert "найден" in out and SECRET not in out
 
 
@@ -138,3 +140,10 @@ def test_doctor_reports_missing_drawing_font(all_ok, capsys):
     (all_ok / "config.yaml").write_text("drawing_font_file: hand.ttf\n", "utf-8")
     assert d.main() == 1
     assert "hand.ttf" in capsys.readouterr().out
+
+
+def test_doctor_reports_missing_cloudflare_key(all_ok, monkeypatch, capsys):
+    monkeypatch.delenv("CLOUDFLARE_API_TOKEN")
+    assert d.main() == 1
+    out = capsys.readouterr().out
+    assert "CLOUDFLARE_API_TOKEN" in out and SECRET not in out

@@ -29,6 +29,9 @@ render:
   cover_outline_px: 7
 drawing_font: Neucha
 drawing_font_file: Neucha-Regular.ttf
+background_model: "@cf/black-forest-labs/flux-2-klein-4b"
+background_width: 1344
+background_height: 768
 formats:
   stickman-joke: &stickman
     max_scene_sec: 8
