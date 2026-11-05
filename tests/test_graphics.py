@@ -160,3 +160,26 @@ def test_render_run_failure_sets_status(tmp_path):
 
 def test_numbers_use_russian_comma():
     assert graphics.format_value(0.815) == "0,815" and graphics.format_value(12.0) == "12"
+
+
+def test_set_visual_replaces_stock_with_chart(tmp_path):
+    run = _run_dir(tmp_path)
+    spec_file = tmp_path / "spec.json"
+    spec_file.write_text(json.dumps(CHART, ensure_ascii=False), "utf-8")
+    assert graphics.main(["--run", str(run), "--set", "1-2", "--type", "chart", "--spec-file", str(spec_file),
+                          "--data-source", "https://nasa.gov"]) == 0
+    visual = load_timeline(run)["chapters"][0]["scenes"][1]["visual"]
+    assert visual == {"type": "chart", "spec": CHART, "data_source": "https://nasa.gov"}
+
+
+def test_set_visual_rejects_wrong_type(tmp_path):
+    with pytest.raises(SystemExit):
+        graphics.main(["--run", str(_run_dir(tmp_path)), "--set", "1-2", "--type", "gif", "--spec-file", "x"])
+
+
+def test_set_visual_reports_broken_spec_file(tmp_path, capsys):
+    spec_file = tmp_path / "spec.json"
+    spec_file.write_text("{", "utf-8")
+    assert graphics.main(["--run", str(_run_dir(tmp_path)), "--set", "1-2", "--type", "map",
+                          "--spec-file", str(spec_file)]) == 2
+    assert "spec" in capsys.readouterr().err

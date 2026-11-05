@@ -1,23 +1,29 @@
 import pytest
 
-from tests.helpers import FakeProvider, durations_of, needs_ffmpeg, prepare_run
-from tools.common import load_config, load_timeline
+from tests.helpers import FakeProvider, needs_ffmpeg, prepare_run, small_config
+from tools.common import load_config, load_timeline, save_timeline
+from tools.metadata import write_metadata_inputs
 from tools.render import render
 from tools.tts import synthesize_scenes
-from tools.validate import check_final, validate
+from tools.validate import check_final
 
-cfg = {**load_config(), "retry_delay_sec": 0}
+cfg = small_config(load_config())
 
 
 @needs_ffmpeg
-@pytest.mark.parametrize("lang,voice_prefix", [("ru", "ru-RU"), ("en", "en-US")])
-def test_full_local_pipeline_per_language(tmp_path, lang, voice_prefix):
-    run = tmp_path / f"2026-11-03-тема про кофе-{lang}"
-    licenses = prepare_run(run, lang)
-    p = FakeProvider(real_audio=True)
-    synthesize_scenes(run, p, cfg)
+def test_full_local_pipeline_three_chapters(tmp_path):
+    run = tmp_path / "science" / "2026-11-05-тема про космос"
+    licenses = prepare_run(run, cfg)
     tl = load_timeline(run)
-    assert validate(tl, "tts", durations=durations_of(tl, run), config=cfg) == []
+    for ch in tl["chapters"]:
+        ch["scenes"][0]["voiceover"] = " ".join(["слово"] * 24)
+    save_timeline(run, tl)
+    synthesize_scenes(run, FakeProvider(real_audio=True), cfg)
+    tl = load_timeline(run)
+    tl["target_sec"] = round(tl["chapters"][-1]["end"])
+    save_timeline(run, tl)
     out = render(run, cfg, licenses_path=licenses)
-    assert check_final(out, cfg) == []
-    assert p.voices and all(v.startswith(voice_prefix) for v in p.voices)
+    assert check_final(out, cfg, tl) == []
+    write_metadata_inputs(run, licenses)
+    lines = (run / "youtube" / "chapters.txt").read_text("utf-8").splitlines()
+    assert len(lines) == 3 and lines[0] == "0:00 Глава 1"

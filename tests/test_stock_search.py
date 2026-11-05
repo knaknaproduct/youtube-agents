@@ -402,3 +402,13 @@ def test_pixabay_drops_clips_below_1280_wide():
     hit = {"id": 9, "duration": 10, "videos": {"small": {
         "url": "https://x/9.mp4", "width": 960, "height": 540, "size": 5}}}
     assert parse_pixabay({"hits": [hit]}, 4.0) == []
+
+
+def test_write_clip_replaces_generated_visual(tmp_path):
+    from tools.stock_search import write_clip
+    tl = {"chapters": [{"id": 1, "scenes": [{"id": "1-1", "visual": {
+        "type": "chart", "query": "q", "spec": {"kind": "bar"}, "data_source": "u"}}]}]}
+    (tmp_path / "timeline.json").write_text(json.dumps(tl), "utf-8")
+    cand = parse_pixabay(load_fixture("pixabay_sample.json"), 4.0)[0]
+    visual = write_clip(tmp_path, "1-1", cand, tmp_path / "a.mp4")
+    assert visual["type"] == "stock" and visual["query"] == "q" and "spec" not in visual

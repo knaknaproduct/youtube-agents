@@ -19,7 +19,7 @@ from matplotlib.patches import Rectangle
 from matplotlib.ticker import FuncFormatter
 
 from tools.channels import FONT_DIR, load_style
-from tools.common import iter_scenes, load_config, load_timeline, save_timeline, write_status
+from tools.common import find_scene, iter_scenes, load_config, load_timeline, save_timeline, write_status
 from tools.geo import GEO_FILE, largest_ring, load_countries, ring_box
 
 WIDTH, HEIGHT, FPS = 1920, 1080, 30
@@ -287,12 +287,36 @@ def render_run(run_dir: Path, config: dict) -> list[Path]:
     return drawn
 
 
+def set_visual(run_dir: Path, scene_id: str, kind: str, spec: dict, data_source: str = "") -> dict:
+    """Назначает сцене карту, график или таймлайн."""
+    tl = load_timeline(run_dir)
+    scene = find_scene(tl, scene_id)
+    scene["visual"] = {"type": kind, "spec": spec}
+    if data_source:
+        scene["visual"]["data_source"] = data_source
+    save_timeline(run_dir, tl)
+    return scene["visual"]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Заставки, карты, графики и таймлайны запуска")
     ap.add_argument("--run", required=True)
+    ap.add_argument("--set", metavar="SCENE", help="назначить сцене графику вместо рисования")
+    ap.add_argument("--type", choices=sorted(RENDERERS), help="с --set: map, chart или timeline")
+    ap.add_argument("--spec-file", help="с --set: JSON с параметрами рисунка")
+    ap.add_argument("--data-source", default="", help="с --set: ссылка на источник данных из sources.md")
     args = ap.parse_args(argv)
+    if args.set and not (args.type and args.spec_file):
+        ap.error("--set работает вместе с --type и --spec-file")
     try:
-        print(f"нарисовано: {len(render_run(Path(args.run), load_config()))}")
+        if args.set:
+            try:
+                spec = json.loads(Path(args.spec_file).read_text("utf-8"))
+            except ValueError as e:
+                raise RuntimeError(f"неверный spec в {args.spec_file}: {e}") from None
+            print(set_visual(Path(args.run), args.set, args.type, spec, args.data_source))
+        else:
+            print(f"нарисовано: {len(render_run(Path(args.run), load_config()))}")
     except (OSError, RuntimeError, ValueError, KeyError) as e:
         print(str(e), file=sys.stderr)
         return 2

@@ -44,6 +44,7 @@ def parse_commons(response: dict, min_width: int = 1280) -> list[Candidate]:
             continue
         result.append({
             "id": str(page["pageid"]),
+            "type": "archive",
             "title": page.get("title", ""),
             "url": info.get("descriptionurl", ""),
             "preview": info.get("url"),

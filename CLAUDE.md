@@ -1,0 +1,71 @@
+# youtube-agents — правила проекта
+
+Агенты Claude Code делают горизонтальные ролики для YouTube около 20 минут (1920×1080, 30 fps,
+H.264/AAC) и материалы для ручной публикации. Три канала: `science`, `history`, `business`.
+Проект независим от `smm-agents`, инструменты скопированы оттуда.
+
+## Язык
+
+С пользователем общаемся **по-русски**. Контент только на русском, обращение на «ты».
+
+## Команды
+
+- `/make-video --channel <канал> [--target-sec N] <задача>` — полный цикл (`.claude/skills/make-video/`).
+- `python3 -m tools.doctor` — проверка установки.
+- `python3 -m tools.validate --run "RUN" --stage topics|script|visuals|tts|render [--final]`
+- `python3 -m tools.script_merge --run "RUN" --channel C --target-sec N` — главы в `timeline.json`, `script.md`.
+- `python3 -m tools.stock_search`, `python3 -m tools.archive_search`, `python3 -m tools.music_search` — поиск материалов.
+- `python3 -m tools.graphics --run "RUN"` — заставки и графика; с `--set` назначает сцене график.
+- `python3 -m tools.geo --download` — данные для карт.
+- `python3 -m tools.tts --run "RUN"`, `python3 -m tools.render --run "RUN"`.
+- `python3 -m tools.cover --run "RUN" --title "..."`, `python3 -m tools.metadata --run "RUN"`.
+- Тесты: `python3 -m pytest`.
+
+Запускать из настоящего терминала или `zsh -lc` с активным `.venv`: иначе нет полного ffmpeg.
+
+## Структура
+
+```
+channels/<канал>/  brand.md, style.yaml
+.claude/agents/    topic-scout, outline-writer, scriptwriter, fact-checker,
+                   visual-planner, metadata-writer, qa-reviewer
+assets/music/      треки, LICENSES.md
+assets/geo/        контуры стран Natural Earth
+runs/<канал>/<ГГГГ-ММ-ДД>-<слаг>/
+  topics.json outline.md research.md script/<NN>.json script.md sources.md timeline.json
+  assets/{clips,images,graphics,voice}/ chapters/<NN>.{mp4,wav,hash}
+  final.mp4 cover.jpg subtitles.srt youtube/{chapters.txt,metadata.md}
+  attribution.txt qa.md status.json
+```
+
+## Контракт timeline.json
+
+| Поле | Кто заполняет |
+|---|---|
+| `channel`, `target_sec`, `chapters[].id/title`, `scenes[].id/voiceover/on_screen`, `visual.type/query` | scriptwriter через `tools.script_merge` |
+| `music[]{file, from_chapter}` | `tools.music_search --pick --run` |
+| `visual` целиком | `tools.stock_search`, `tools.archive_search`, `tools.graphics --set` |
+| `visual.path` графики | `tools.graphics --run` |
+| `scenes[].audio`, `start`, `end`, `chapters[].start/end`, `subtitles.srt` | `tools.tts` |
+
+Каждый шаг меняет только свои поля. Время считается в целых кадрах после озвучки.
+
+## Правила
+
+- **Три СТОПа человека:** тема, план, сценарий. На стопе в `status.json` пишется `waiting_human`.
+- **Автопубликации нет.**
+- **Лицензии:** материал без записи о лицензии в сборку не попадает. Повтор кадра блокирует сборку.
+  На Wikimedia берём только общественное достояние, CC0 и CC BY.
+- **Честность:** цифры и факты не выдумываем, неподтверждённое помечаем, данные графиков только из `sources.md`.
+- Файлы в UTF-8, пути с кириллицей и пробелами всегда в кавычках.
+- Сетевые шаги: до 3 попыток, потом `failed` в `status.json`.
+- Рабочие файлы удаляем только с подтверждения пользователя.
+
+## Ключи
+
+Только в `.env`, шаблон `.env.example`: `PIXABAY_API_KEY=...`. **Никогда не читай и не выводи .env**:
+наличие ключа проверяет `tools.doctor`. Платных API нет, озвучка через бесплатный edge-tts.
+
+## Модель агентов
+
+У всех агентов `model: sonnet`. Чтобы поменять, правь строку `model:` в файле агента.

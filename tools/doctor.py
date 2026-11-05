@@ -108,9 +108,12 @@ def _min_free_gb() -> float:
     """Порог из config.yaml; если файл испорчен, об этом отдельно скажет check_config."""
     try:
         import yaml
+    except ImportError:
+        return DEFAULT_MIN_FREE_GB
+    try:
         data = yaml.safe_load(Path("config.yaml").read_text("utf-8"))
         return float(data.get("min_free_gb", DEFAULT_MIN_FREE_GB))
-    except (ImportError, OSError, AttributeError, ValueError, yaml.YAMLError):
+    except (OSError, AttributeError, ValueError, yaml.YAMLError):
         return DEFAULT_MIN_FREE_GB
 
 

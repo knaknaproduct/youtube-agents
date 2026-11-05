@@ -88,6 +88,7 @@ def parse_pixabay(response: dict, min_duration_sec: float) -> list[Candidate]:
             continue
         result.append({
             "id": str(v["id"]),
+            "type": "stock",
             "url": v.get("pageURL", ""),
             "preview": f.get("thumbnail", ""),
             "source": "Pixabay",
@@ -211,13 +212,14 @@ def used_urls(tl: dict) -> set[str]:
 
 
 def write_clip(run_dir: Path, scene_id: str, cand: Candidate, path: Path) -> dict:
-    """Дополняет visual сцены в run_dir/timeline.json; type и query остаются."""
+    """Записывает выбранный кадр в visual сцены; из прежнего visual остаётся только query."""
     run_dir = Path(run_dir)
     tl = load_timeline(run_dir)
     scene = find_scene(tl, scene_id)
     rel = os.path.relpath(Path(path).resolve(), run_dir.resolve())
     scene["visual"] = {
-        **(scene.get("visual") or {}),
+        "type": cand["type"],
+        "query": (scene.get("visual") or {}).get("query", ""),
         "path": Path(rel).as_posix(),
         "source": cand["source"],
         "url": cand["url"],
