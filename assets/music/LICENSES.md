@@ -14,3 +14,11 @@
 
 | file | source | url | license | attribution_required | downloaded | screenshot |
 |---|---|---|---|---|---|---|
+| jamendo_297e676f-18e5-478c-9a39-e707f56eb5be.mp3 | Jamendo через Openverse: «Ambient Voyager», Zeropage, CC BY 3.0 | https://www.jamendo.com/track/20231 | CC BY 3.0 | yes | 2026-11-05 | assets/music/licenses/jamendo_297e676f-18e5-478c-9a39-e707f56eb5be.json |
+| jamendo_a573d9da-b071-4c0c-a3be-2fc0a0e09eb4.mp3 | Jamendo через Openverse: «Dark Space», ＣＡＩＭＯ１, CC BY 3.0 | https://www.jamendo.com/track/1544453 | CC BY 3.0 | yes | 2026-11-05 | assets/music/licenses/jamendo_a573d9da-b071-4c0c-a3be-2fc0a0e09eb4.json |
+| jamendo_d113f759-2816-4482-a406-b6fe914960d8.mp3 | Jamendo через Openverse: «Evolving Thunder Original Ambient», DJ Frankie Holmes, CC BY 3.0 | https://www.jamendo.com/track/1503887 | CC BY 3.0 | yes | 2026-11-05 | assets/music/licenses/jamendo_d113f759-2816-4482-a406-b6fe914960d8.json |
+| jamendo_b6c8c374-52d8-4c59-853b-a8c437b5e236.mp3 | Jamendo через Openverse: «DreamDance 33 [ambient]», Hardcore Scm, CC BY 3.0 | https://www.jamendo.com/track/1196237 | CC BY 3.0 | yes | 2026-11-05 | assets/music/licenses/jamendo_b6c8c374-52d8-4c59-853b-a8c437b5e236.json |
+| jamendo_74be6514-b095-45e3-be00-f45e8f0d94e2.mp3 | Jamendo через Openverse: «Medieval walker», Jamvortix, CC BY 3.0 | https://www.jamendo.com/track/1502208 | CC BY 3.0 | yes | 2026-11-06 | assets/music/licenses/jamendo_74be6514-b095-45e3-be00-f45e8f0d94e2.json |
+| jamendo_6c1b4fbc-88fd-46eb-b325-cb3605da4c64.mp3 | Jamendo через Openverse: «Outro», Ivan Tregub (BER), CC BY 3.0 | https://www.jamendo.com/track/1465426 | CC BY 3.0 | yes | 2026-11-06 | assets/music/licenses/jamendo_6c1b4fbc-88fd-46eb-b325-cb3605da4c64.json |
+| jamendo_03f3b7d8-7937-4bbd-88e6-7ad4f8b852a0.mp3 | Jamendo через Openverse: «Folk dance», Ivan Tregub (BER), CC BY 3.0 | https://www.jamendo.com/track/1465423 | CC BY 3.0 | yes | 2026-11-06 | assets/music/licenses/jamendo_03f3b7d8-7937-4bbd-88e6-7ad4f8b852a0.json |
+| jamendo_2a1278d3-7bc5-4249-a0dc-94cf4fc1cabc.mp3 | Jamendo через Openverse: «Medieval fire», Ivan Tregub (BER), CC BY 3.0 | https://www.jamendo.com/track/1465415 | CC BY 3.0 | yes | 2026-11-06 | assets/music/licenses/jamendo_2a1278d3-7bc5-4249-a0dc-94cf4fc1cabc.json |
