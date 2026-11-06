@@ -6,9 +6,11 @@ import pytest
 import yaml
 
 TOOLS = {"topic-scout": "WebSearch, WebFetch, Write", "outline-writer": "Read, WebSearch, WebFetch, Write",
-         "scriptwriter": "Read, Write", "fact-checker": "Read, WebSearch, WebFetch, Write",
+         "scriptwriter": "Read, Write", "copywriter": "Read, Write", "fact-checker": "Read, WebSearch, WebFetch, Write",
          "visual-planner": "Read, Write, Bash", "illustrator": "Read, Write, Bash",
          "metadata-writer": "Read, Write", "qa-reviewer": "Read, Bash"}
+MODELS = {"copywriter": "opus"}  # остальные агенты на sonnet
+NARRATORS = ("friend", "ironist", "storyteller")
 SKILL = Path(".claude/skills/make-video/SKILL.md")
 
 
@@ -20,9 +22,9 @@ def frontmatter(path: str) -> dict:
 
 
 @pytest.mark.parametrize("name", TOOLS)
-def test_seven_agents_exist_with_sonnet(name):
+def test_agents_exist_with_their_model(name):
     fm = frontmatter(f".claude/agents/{name}.md")
-    assert fm["name"] == name and fm["description"].strip() and fm["model"] == "sonnet"
+    assert fm["name"] == name and fm["description"].strip() and fm["model"] == MODELS.get(name, "sonnet")
     assert [t.strip() for t in str(fm["tools"]).split(",")] == TOOLS[name].split(", ")
 
 
@@ -90,3 +92,52 @@ def test_stated_line_length_fits_the_validator(path):
 def test_skill_splits_long_line_inside_format_without_visual_planner():
     text = SKILL.read_text("utf-8")
     assert "Реплика длиннее лимита" in text and "только для новых сцен" in text
+
+
+def test_qa_sheet_survives_stream_changes_between_chapters():
+    # Смена свойств кадра на границе глав пересоздаёт фильтры, и tile теряет накопленные кадры.
+    text = Path(".claude/agents/qa-reviewer.md").read_text(encoding="utf-8")
+    assert '-reinit_filter 0 -i "RUN/final.mp4" -vf "fps=1/10' in text
+
+
+@pytest.mark.parametrize("name", NARRATORS)
+def test_narrator_file_has_every_section(name):
+    text = Path(f"narrators/{name}.md").read_text("utf-8")
+    assert text.startswith("# ")
+    assert all(f"## {section}" in text for section in ("Кто это", "Как говорит", "Чего не делает", "Пример"))
+
+
+def test_skill_asks_for_narrator_before_the_work_starts():
+    text = SKILL.read_text("utf-8")
+    assert "--narrator" in text.split("## 0.")[0], "параметр описан в начале команды"
+    prep = text.split("## 0.")[1].split("## 1.")[0]
+    assert "narrators/" in prep and "RUN/narrator.md" in prep and "Жди ответа" in prep
+
+
+def test_copywriter_runs_between_scriptwriter_and_merge():
+    section = SKILL.read_text("utf-8").split("## 3.")[1].split("## СТОП 3")[0]
+    assert section.index("scriptwriter") < section.index("copywriter") < section.index("tools.script_merge")
+    assert section.index("copywriter") < section.index("fact-checker")
+
+
+def test_every_script_fix_goes_back_through_copywriter():
+    text = SKILL.read_text("utf-8")
+    assert "copywriter" in text.split("## СТОП 3")[1].split("## 4.")[0]
+
+
+def test_copywriter_keeps_facts_and_structure():
+    text = Path(".claude/agents/copywriter.md").read_text("utf-8")
+    assert all(w in text for w in ("RUN/narrator.md", "brand.md", "formats/", "voiceover", "research.md",
+                                   "on_screen", "10–15 слов", "16–28 слов", "источники расходятся",
+                                   "цифры не превращай в слова", "не придумывай", "считай год за 4 слова"))
+    assert all(w in text for w in ("Согласись", "Но есть подвох", "Давай разделим", "Дальше по порядку"))
+
+
+def test_scriptwriter_keeps_copywriter_text_on_fixes():
+    assert "copywriter" in Path(".claude/agents/scriptwriter.md").read_text("utf-8")
+
+
+def test_docs_know_copywriter():
+    claude = Path("CLAUDE.md").read_text("utf-8")
+    assert all(w in claude for w in ("copywriter", "narrators/", "--narrator", "model: opus"))
+    assert "--narrator" in Path("README.md").read_text("utf-8")

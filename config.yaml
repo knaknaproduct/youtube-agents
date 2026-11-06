@@ -11,7 +11,7 @@ render:
   height: 1080
   fps: 30
   target_lufs: -14            # громкость голоса в готовом ролике
-  music_below_voice_db: 12    # на сколько музыка тише голоса
+  music_below_voice_db: 15    # на сколько музыка тише голоса
   music_fade_out_sec: 2
   music_crossfade_sec: 3      # плавная смена треков
   transition: fade            # переход между сценами (любой тип ffmpeg xfade)

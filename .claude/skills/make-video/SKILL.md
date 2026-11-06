@@ -1,6 +1,6 @@
 ---
 name: make-video
-description: Полный цикл длинного ролика для YouTube от задачи до final.mp4, обложки и материалов для публикации, с тремя остановками на решение пользователя, а в формате стикмена с четырьмя. Запуск /make-video --channel science|history|business [--format stickman-joke|stickman-mystery] [--target-sec N] <задача>.
+description: Полный цикл длинного ролика для YouTube от задачи до final.mp4, обложки и материалов для публикации, с тремя остановками на решение пользователя, а в формате стикмена с четырьмя. Запуск /make-video --channel science|history|business [--format stickman-joke|stickman-mystery] [--narrator friend|ironist|storyteller] [--target-sec N] <задача>.
 ---
 
 # /make-video
@@ -13,7 +13,7 @@ description: Полный цикл длинного ролика для YouTube 
 `config.yaml`), всё остальное это задача. `RUN` это папка запуска, например
 `runs/science/2026-11-05-чёрные дыры`. Пути всегда в двойных кавычках.
 `BRAND` это `channels/CHANNEL/brand.md`. `FORMAT` берётся из `--format`, без него ролик собирается
-из стоков и архива.
+из стоков и архива. `NARRATOR` это характер рассказчика из `--narrator`, имя файла в `narrators/`.
 
 **Запись статуса** (дальше «статус `<этап> <состояние> "<пояснение>"`»):
 
@@ -30,6 +30,9 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 2. Нет канала или задачи — спроси и остановись. Канал только `science`, `history`, `business`.
 3. Придумай слаг и создай `RUN` с папками `assets/clips`, `assets/images`, `assets/graphics/specs`,
    `assets/voice`, `script`, `youtube`.
+4. Нет `--narrator` — покажи характеры из `narrators/`: название, для чего подходит, пример «сухо» и
+   «так», посоветуй один под задачу. **Жди ответа.** Скопируй `narrators/NARRATOR.md` в `RUN/narrator.md`.
+   Этот файл можно править под ролик. Если он уже есть, при повторном запуске не перезаписывай.
 
 ## 1. Темы
 
@@ -54,15 +57,16 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 ## 3. Сценарий и факты
 
 1. Вызови **scriptwriter** отдельно для каждой главы, по порядку: `RUN`, номер главы, путь к `BRAND`, длина главы из плана и `FORMAT`, если он есть.
-2. `python3 -m tools.script_merge --run "RUN" --channel CHANNEL --target-sec TARGET`, при наличии формата добавь `--format FORMAT`
-3. `python3 -m tools.validate --run "RUN" --stage script`. Ошибки — scriptwriter только для этих глав, снова шаг 2.
-4. Вызови **fact-checker** с `RUN`. Статус `НЕ ПОДТВЕРЖДЕНО` — scriptwriter для этих глав с текстом проблемы, снова шаги 2–4.
+2. Вызови **copywriter** отдельно для каждой главы, по порядку: `RUN`, номер главы, путь к `BRAND` и `FORMAT`, если он есть.
+3. `python3 -m tools.script_merge --run "RUN" --channel CHANNEL --target-sec TARGET`, при наличии формата добавь `--format FORMAT`
+4. `python3 -m tools.validate --run "RUN" --stage script`. Ошибки длины — copywriter только для этих сцен, снова шаг 3. Другие ошибки — scriptwriter для этих глав, затем copywriter для изменённых сцен и снова шаг 3.
+5. Вызови **fact-checker** с `RUN`. Статус `НЕ ПОДТВЕРЖДЕНО` — scriptwriter для этих глав с текстом проблемы, затем copywriter для изменённых сцен и снова шаги 3–5.
 
 ## СТОП 3: утверждение сценария
 
 Статус `script waiting_human "утверждение сценария"`. Покажи `RUN/script.md` и строки из
 `RUN/sources.md`, кроме `подтверждено`. **Жди «ок» или правок.** Правки меняют только указанные
-главы: scriptwriter для них, затем шаги 2–4 из раздела 3. После «ок» статус `script done "утверждён"`.
+главы: правки о манере и языке — copywriter, правки о содержании — scriptwriter и затем copywriter для изменённых сцен. После этого шаги 3–5 из раздела 3. После «ок» статус `script done "утверждён"`.
 
 ## 4. Музыка
 
@@ -98,9 +102,9 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
    минуту и повтори, до 5 раз. Готовые реплики не переделываются.
 2. `python3 -m tools.validate --run "RUN" --stage tts`
 3. Клип короче реплики — visual-planner для этих сцен, затем шаг 5.2–5.3 и снова этот раздел, до 3
-   кругов. Реплика длиннее 15 секунд — scriptwriter разбивает сцену, затем разделы 3.2 и 6.
-   **С форматом** шаг другой. Реплика длиннее лимита в 8 секунд — scriptwriter разбивает сцену, затем раздел
-   3.2 и **illustrator** только для новых сцен, шаги 2–4 раздела 5, СТОП 4 только по новым кадрам и снова
+   кругов. Реплика длиннее 15 секунд — scriptwriter разбивает сцену, затем шаг 3 раздела 3 и раздел 6.
+   **С форматом** шаг другой. Реплика длиннее лимита в 8 секунд — scriptwriter разбивает сцену, затем шаг 3
+   раздела 3 и **illustrator** только для новых сцен, шаги 2–4 раздела 5, СТОП 4 только по новым кадрам и снова
    этот раздел. Клипов у рисунков нет, visual-planner не вызывай.
 
 ## 7. Сборка

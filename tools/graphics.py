@@ -132,6 +132,7 @@ def render_chart(spec: dict, style: dict, sec: float, out: Path) -> Path:
     bottom = min(min(y), 0) * 1.15
     positions = list(range(len(x)))
     accent = _hex(style["accent"])
+    labels = {int(k): str(v) for k, v in (spec.get("labels") or {}).items()}
 
     def draw(fig: Figure, t: float) -> None:
         _title(fig, spec["title"], style, font)
@@ -144,7 +145,7 @@ def render_chart(spec: dict, style: dict, sec: float, out: Path) -> Path:
         if kind == "bar":
             ax.bar(positions, [v * t for v in y], color=accent, width=0.6)
             for pos, value in zip(positions, y):
-                ax.text(pos, value * t, format_value(value), color=_hex(style["text"]), fontproperties=font,
+                ax.text(pos, value * t, labels.get(pos, format_value(value)), color=_hex(style["text"]), fontproperties=font,
                         fontsize=26, ha="center", va="bottom", alpha=t)
         else:
             shown = max(1, round(t * (len(x) - 1)) + 1)

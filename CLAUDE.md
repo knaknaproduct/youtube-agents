@@ -10,7 +10,7 @@ H.264/AAC) и материалы для ручной публикации. Тр�
 
 ## Команды
 
-- `/make-video --channel <канал> [--format stickman-joke|stickman-mystery] [--target-sec N] <задача>` — полный цикл (`.claude/skills/make-video/`).
+- `/make-video --channel <канал> [--format stickman-joke|stickman-mystery] [--narrator friend|ironist|storyteller] [--target-sec N] <задача>` — полный цикл (`.claude/skills/make-video/`).
 - `python3 -m tools.doctor` — проверка установки.
 - `python3 -m tools.validate --run "RUN" --stage topics|script|visuals|tts|render [--final]`
 - `python3 -m tools.script_merge --run "RUN" --channel C --target-sec N` — главы в `timeline.json`, `script.md`.
@@ -30,13 +30,14 @@ H.264/AAC) и материалы для ручной публикации. Тр�
 ```
 channels/<канал>/  brand.md, style.yaml
 formats/           правила текста форматов, настройки в config.yaml
-.claude/agents/    topic-scout, outline-writer, scriptwriter, fact-checker,
+narrators/         характеры рассказчика: friend, ironist, storyteller
+.claude/agents/    topic-scout, outline-writer, scriptwriter, copywriter, fact-checker,
                    visual-planner, illustrator, metadata-writer, qa-reviewer
 assets/music/      треки, LICENSES.md
 assets/geo/        контуры стран Natural Earth
 assets/drawing/    фоны, предметы, backgrounds.yaml, LICENSES.md
 runs/<канал>/<ГГГГ-ММ-ДД>-<слаг>/
-  topics.json outline.md research.md script/<NN>.json script.md sources.md timeline.json
+  narrator.md topics.json outline.md research.md script/<NN>.json script.md sources.md timeline.json
   assets/{clips,images,graphics,voice}/ chapters/<NN>.{mp4,wav,hash}
   final.mp4 cover.jpg subtitles.srt youtube/{chapters.txt,metadata.md}
   attribution.txt qa.md status.json
@@ -46,7 +47,7 @@ runs/<канал>/<ГГГГ-ММ-ДД>-<слаг>/
 
 | Поле | Кто заполняет |
 |---|---|
-| `channel`, `target_sec`, `chapters[].id/title`, `scenes[].id/voiceover/on_screen`, `visual.type/query` | scriptwriter через `tools.script_merge` |
+| `channel`, `target_sec`, `chapters[].id/title`, `scenes[].id/voiceover/on_screen`, `visual.type/query` | scriptwriter и copywriter (только `voiceover`) через `tools.script_merge` |
 | `format` | `tools.script_merge --format` |
 | `music[]{file, from_chapter}` | `tools.music_search --pick --run` |
 | `visual` целиком | `tools.stock_search`, `tools.archive_search`, `tools.graphics --set` |
@@ -74,4 +75,4 @@ runs/<канал>/<ГГГГ-ММ-ДД>-<слаг>/
 
 ## Модель агентов
 
-У всех агентов `model: sonnet`. Чтобы поменять, правь строку `model:` в файле агента.
+У агентов `model: sonnet`, у copywriter `model: opus`: живость текста зависит от модели. Чтобы поменять, правь строку `model:` в файле агента.

@@ -281,3 +281,12 @@ def _format_config():
 def test_card_and_map_take_format_colors(tmp_path, fake_map):
     render_run(_map_run(tmp_path, "stickman-joke"), _format_config())
     assert fake_map["accent"] == "E0A92E" and fake_map["card"] == "E0A92E"
+
+
+def test_chart_label_replaces_value_above_bar(tmp_path, monkeypatch):
+    from matplotlib.axes import Axes
+    seen = []
+    original = Axes.text
+    monkeypatch.setattr(Axes, "text", lambda self, x, y, s, *a, **k: seen.append(s) or original(self, x, y, s, *a, **k))
+    render_chart({**CHART, "kind": "bar", "labels": {"0": "200+"}}, style, 4, tmp_path / "g.mp4")
+    assert "200+" in seen
