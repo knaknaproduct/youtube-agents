@@ -6,6 +6,7 @@ max_scene_sec: 15           # реплика длиннее разбиваетс
 min_free_gb: 10
 voices:
   ru: ru-RU-DmitryNeural
+  business: it-IT-GiuseppeMultilingualNeural  # выбран пользователем 2026-11-09
 render:
   width: 1920
   height: 1080

@@ -16,6 +16,13 @@ def _scenes(run):
 
 def test_pick_voice_uses_dmitry():
     assert pick_voice(load_config()) == "ru-RU-DmitryNeural"
+    assert pick_voice(load_config(), "science") == "ru-RU-DmitryNeural"
+
+
+def test_channel_can_have_its_own_voice():
+    cfg = {"voices": {"ru": "ru-RU-DmitryNeural", "business": "it-IT-GiuseppeMultilingualNeural"}}
+    assert pick_voice(cfg, "business") == "it-IT-GiuseppeMultilingualNeural"
+    assert pick_voice(cfg, "history") == "ru-RU-DmitryNeural"
 
 
 def test_synthesize_fills_audio_timings_and_srt(run_dir_two_scenes):

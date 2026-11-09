@@ -66,8 +66,10 @@ def edge_sec(words: list[dict], probe_sec: float) -> float:
     return min(float(probe_sec), float(words[-1]["end"]) + TAIL_SEC)
 
 
-def pick_voice(config: dict) -> str:
-    return config["voices"]["ru"]
+def pick_voice(config: dict, channel: str | None = None) -> str:
+    """Голос канала из config.yaml, если он задан, иначе общий русский."""
+    voices = config["voices"]
+    return voices.get(channel) or voices["ru"]
 
 
 def _hash(text: str, voice: str) -> str:
@@ -80,7 +82,7 @@ def synthesize_scenes(run_dir: Path, provider: TTSProvider, config: dict) -> Non
     try:
         tl = load_timeline(run_dir)
         config = effective_config(config, tl)
-        voice = pick_voice(config)
+        voice = pick_voice(config, tl.get("channel"))
         delay = config.get("retry_delay_sec", 1.0)
         for scene in iter_scenes(tl):
             audio = scene.get("audio") or {}
