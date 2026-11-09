@@ -175,6 +175,26 @@ def test_archive_image_renders(run):
     assert probe_video(render_chapter(ch, run, cfg, style))["height"] == 180
 
 
+@needs_ffmpeg
+def test_jpeg_scene_keeps_chapter_in_tv_range(run):
+    """JPEG в полном диапазоне не должен менять диапазон главы: склейка копирует видео как есть."""
+    ch = _chapter(run)
+    image = run / "assets" / "a.jpg"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:size=400x300",
+                    "-frames:v", "1", "-pix_fmt", "yuvj420p", str(image)], check=True)
+    for sc in ch["scenes"]:
+        sc["visual"].update(type="archive", path="assets/a.jpg")
+    out = render_chapter(ch, run, cfg, style)
+    fields = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries",
+                             "stream=pix_fmt,color_range", "-of", "csv=p=0", str(out)],
+                            check=True, capture_output=True, text=True).stdout.strip()
+    assert fields == "yuv420p,unknown", "как у обычных глав: в H.264 это ограниченный диапазон"
+    stats = subprocess.run(["ffmpeg", "-v", "error", "-sseof", "-0.2", "-i", str(out), "-frames:v", "1", "-vf",
+                            "signalstats,metadata=print:key=lavfi.signalstats.YMIN:file=-", "-f", "null", "-"],
+                           check=True, capture_output=True, text=True).stdout
+    assert 14 <= float(stats.split("YMIN=")[1].split()[0]) <= 18, "чёрный переведён в диапазон, а не только помечен"
+
+
 def test_on_screen_uses_channel_font_and_sec(run):
     ch = _chapter(run)
     ass = build_chapter_ass(ch, cfg, style)

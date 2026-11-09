@@ -22,6 +22,7 @@ from tools.validate import validate as validate_stage
 DEFAULT_LICENSES = Path("assets/music/LICENSES.md")
 STILL_TYPES = ("archive", "drawing")  # неподвижные картинки с наездом камеры
 SAMPLE_RATE = 48000
+TV_FRAME = "format=pix_fmts=yuv420p:color_ranges=tv"  # главы склеиваются копированием, диапазон у всех один
 NO_LIBASS = ("ваш ffmpeg собран без субтитров (нет фильтра subtitles, нужна libass). "
              "Поставьте полную версию: brew install ffmpeg-full и добавьте её в PATH "
              "(см. README, раздел «Установка»), затем откройте новое окно терминала.")
@@ -111,13 +112,13 @@ def build_chapter_cmd(chapter: dict, run_dir: Path, config: dict, ass_path: Path
             filters.append(
                 f"[{i}:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,format=yuv444p,"
                 f"{_zoom_filter(i, sec, float(r['motion_zoom']), fps)},"
-                f"trim=duration={_num(sec)},setpts=PTS-STARTPTS,format=yuv420p,setsar=1[v{i}]")
+                f"trim=duration={_num(sec)},setpts=PTS-STARTPTS,{TV_FRAME},setsar=1[v{i}]")
         else:
             cmd += ["-t", _num(sec), "-i", path]
             filters.append(
                 f"[{i}:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps={fps},setsar=1,"
                 f"tpad=stop_mode=clone:stop_duration={_num(sec)},trim=duration={_num(sec)},"
-                f"setpts=PTS-STARTPTS,format=yuv420p[v{i}]")
+                f"setpts=PTS-STARTPTS,{TV_FRAME}[v{i}]")
     filters += _transition_filters(segs, r["transition"], fade)
     filters.append(f"[vcat]subtitles=filename='{_esc_filter_value(str(ass_path))}'[vout]")
     return cmd + ["-filter_complex", ";".join(filters), "-map", "[vout]", "-an",
