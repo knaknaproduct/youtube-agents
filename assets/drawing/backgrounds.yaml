@@ -3,6 +3,26 @@ archive_cellar:
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: medieval archive cellar, stone vaulted ceiling, wooden shelves with rolled
     scrolls and folders, a lantern, dust, dim light
+archive_room:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: archive room with shelves of folders and boxes, a heavy locked door, dim
+    lamp
+bakery:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: bakery interior with shelves of bread loaves, wooden counter, plain burlap
+    sacks with no markings, warm morning light, blank signs, plain unlabeled sacks
+bank_hall:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: bank hall interior with marble floor, teller counter with glass windows,
+    columns
+bar_70s:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: 1970s American cocktail bar interior, wooden counter, shelves with rows
+    of plain bottles, bar stools, warm dim light
 barn:
   date: '2026-11-06'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
@@ -13,11 +33,26 @@ basel_wall:
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: medieval city wall of Basel with towers and a gate, river nearby, stone
     bridge, half-timbered houses behind the wall, blue sky
+boardroom:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: modern conference room, long table with chairs, big window with city view,
+    projector screen
+bottling_plant:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: soft drink bottling factory interior, conveyor belt with glass bottles,
+    steel machines, pipes, bright industrial light
 burning_village:
   date: '2026-11-05'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: medieval village burning at night, thatched houses in flames, smoke, dark
     sky, moon, muddy road
+cafe_shop:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: cozy coffee shop interior, counter with coffee machine, pastries on shelves,
+    small tables, warm light
 castle_gate:
   date: '2026-11-05'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
@@ -33,6 +68,11 @@ church_outside:
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: medieval village stone church exterior with a bell tower, small cemetery
     wall, dirt path, trees, village houses behind, overcast sky
+corkboard_room:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: detective office wall covered by an empty cork board, desk with lamp, filing
+    boxes
 court_hall:
   date: '2026-11-06'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
@@ -44,6 +84,16 @@ courthouse_dusk:
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: medieval stone town hall building at dusk, tall windows with dim light,
     stone steps, empty cobblestone square, dark blue sky
+exchange_office:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: currency exchange office interior, counter with a glass window closed by
+    a shutter, tiled wall, fluorescent light
+expo_pavilions:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: 1950s world exhibition park in summer, modern white pavilions, a big geodesic
+    dome, flagpoles with plain flags, wide paved plaza, trees, blue sky
 farmland:
   date: '2026-11-05'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
@@ -59,11 +109,26 @@ gallows_field:
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: empty open field with a wooden gallows far in the distance on a hill, overcast
     sky, dry grass, a dirt road, grey mood
+garage_wrecks:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: empty garage interior with several wrecked crashed cars and tires, wrenches
+    hanging on wall, bare clean concrete floor with nothing on it, dim light
+government_square:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: large grey government building with columns on a wide square in Moscow,
+    overcast sky, evening
 great_hall:
   date: '2026-11-05'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: grand medieval castle great hall interior, long wooden table, banners, stone
     pillars, fireplace, torches
+harbor_tankers:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: cargo port with large oil tankers moored at a quay, cranes, calm water,
+    hazy sky
 hill_city:
   date: '2026-11-06'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
@@ -84,21 +149,76 @@ market_street:
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: detailed medieval market street with timber-framed houses, cobblestones,
     market stalls, barrels, distant castle on a hill, sunny blue sky with clouds
+model_kitchen:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: 1950s model American kitchen display inside an exhibition hall, pastel cabinets,
+    refrigerator, stove, counter, rope barrier, bright light
+newsstand_street:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: city street with a newspaper kiosk, brick buildings, sidewalk, lamp posts,
+    afternoon light, blank signs, blank newspapers, plain unlabeled magazines
+office_70s:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: 1970s corporate office, big wooden desk, leather chair, filing cabinets,
+    window with city skyline, warm light
+pizzeria:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: 1990 pizzeria restaurant interior, red booths, tables, pizza oven, warm
+    light
+press_podium:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: press conference stage with a podium and two microphones, dark curtain,
+    spotlights
 prison_cell:
   date: '2026-11-06'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: medieval prison cell, rough stone walls, small barred window with light,
     straw on the floor, heavy wooden door with iron bands, chain on the wall
+river_banks:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: calm wide river with two grassy banks and a small wooden bridge between
+    them, sunny sky
 scriptorium:
   date: '2026-11-05'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: medieval monastery scriptorium interior, stone arches, wooden desks with
     open manuscripts, candles, tall bookshelves, warm candle light
+shipyard:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: shipyard with tall cranes and a big ship hull on a slipway, sea, scaffolding,
+    cloudy sky
 siege_camp:
   date: '2026-11-05'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: medieval siege camp outside castle walls, tents, trebuchet, wooden palisade,
     smoke, dramatic sky
+soviet_office:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: 1970s Soviet government office, long table with green cloth, curtains, telephones,
+    carpet, tall windows
+soviet_street:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: 1970s Soviet city street, grey concrete apartment blocks, wide road, bare
+    trees, small newspaper kiosk, overcast sky
+stage_hall:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: small rock concert hall, stage with huge speakers and spotlights, rows of
+    seats mostly empty
+supermarket:
+  date: '2026-11-09'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: supermarket interior with checkout counters, shelves with groceries, bright
+    lights
 town_square_night:
   date: '2026-11-05'
   model: '@cf/black-forest-labs/flux-2-klein-4b'

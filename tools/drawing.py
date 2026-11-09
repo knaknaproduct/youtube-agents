@@ -58,12 +58,17 @@ LEGS = {
     "sit": [],
 }
 MOODS = ("neutral", "shock", "sad", "happy", "smug")
-HATS = ("crown", "helmet", "hood", "cap")
+HATS = ("crown", "helmet", "hood", "cap", "fedora", "ushanka")
+OUTFITS = ("tunic", "suit")  # туника для старых эпох, костюм для XX века
 ITEM_KINDS = ("hero", "person", "crowd", "prop", "bubble", "board", "svg")
 
 CROWD_ROWS = ((710, .34, 15), (790, .44, 12), (880, .56, 10), (985, .72, 8))
 CROWD_TUNICS = ("#b5533c", "#3f6b8f", "#6b8e4e", "#c49a3a", "#7c5a99", "#6d4c33", "#a3a3a3")
 CROWD_HATS = (None, None, "hood", "cap", "helmet")
+SUIT_CROWD_HATS = (None, None, None, "fedora", "ushanka")
+SUIT_TROUSERS = "#3a3a44"
+SHIRT = "#f4f1ea"
+TIE = "#b03a2e"
 
 
 def _attr(value) -> str:
@@ -95,14 +100,20 @@ def _boot(x, y, flip) -> str:
             f'<path d="M-20-40h38" stroke="{INK}" stroke-width="4"/></g>')
 
 
-def _legs(kind: str, hose: str) -> str:
+def _shoe(x, y, flip) -> str:
+    return (f'<g transform="translate({x} {y}) scale({flip} 1)">'
+            f'<path d="M-18-50h34l2 32c20 0 38 6 40 16 1 6-4 8-12 8h-64z" fill="#2a211b" stroke="{INK}" stroke-width="7"/>'
+            '<path d="M24-14q12-2 22 4" fill="none" stroke="#fff" stroke-width="4" opacity=".35"/></g>')
+
+
+def _legs(kind: str, hose: str, shoes=_boot) -> str:
     if kind == "sit":
-        return (_limb([(0, -85), (98, -80), (108, -50)], 30, hose) + _boot(108, 0, 1)
-                + _limb([(0, -80), (64, -66), (72, -50)], 30, hose) + _boot(72, 0, 1))
+        return (_limb([(0, -85), (98, -80), (108, -50)], 30, hose) + shoes(108, 0, 1)
+                + _limb([(0, -80), (64, -66), (72, -50)], 30, hose) + shoes(72, 0, 1))
     g = []
     for hip_x, (knee, foot) in zip((-20, 20), LEGS[kind]):
         g.append(_limb([(hip_x, -105), knee, (foot[0], foot[1] - 50)], 30, hose))
-        g.append(_boot(foot[0], foot[1], 1 if foot[0] >= 0 else -1))
+        g.append(shoes(foot[0], foot[1], 1 if foot[0] >= 0 else -1))
     return "".join(g)
 
 
@@ -116,6 +127,18 @@ def _tunic(tunic: str) -> str:
              f'<rect x="-16" y="-138" width="32" height="28" rx="4" fill="#d8b24a" stroke="{INK}" stroke-width="5"/>'
              f'<rect x="-8" y="-130" width="16" height="12" fill="{BELT}"/>')
     return "".join(g)
+
+
+def _suit(color: str) -> str:
+    """Пиджак с лацканами, рубашка и галстук: силуэт туники, но прямой низ и без пояса."""
+    return (f'<path d="M-52-232c34-16 70-16 104 0l22 158c2 10-4 14-12 14h-124c-8 0-14-4-12-14z" '
+            f'fill="{_attr(color)}" stroke="{INK}" stroke-width="8"/>'
+            '<path d="M14-226c6 50 12 110 18 160h40c-6-56-14-110-28-150z" fill="#000" opacity=".15"/>'
+            f'<path d="M-30-238l30 92 30-92z" fill="{SHIRT}" stroke="{INK}" stroke-width="6"/>'
+            f'<g class="tie"><path d="M-10-234h20l-4 14 12 66-18 22-18-22 12-66z" fill="{TIE}" stroke="{INK}" stroke-width="5"/></g>'
+            f'<path d="M-30-238l-14 40 22 4-6 14 28 34M30-238l14 40-22 4 6 14-28 34" fill="none" stroke="{INK}" stroke-width="6"/>'
+            f'<path d="M0-120v56" stroke="{INK}" stroke-width="5"/>'
+            f'<circle cx="-8" cy="-104" r="5" fill="{INK}"/><circle cx="-8" cy="-80" r="5" fill="{INK}"/>')
 
 
 def _hero_gear() -> str:
@@ -183,6 +206,16 @@ def _hat(kind: str) -> str:
                 f'<path d="M-9 {t + 78}h18v52h-18z" fill="#a9afb5" {s}/>')
     elif kind == "hood":
         body = f'<path d="M-118-290c-20-190 256-190 236 0-30-60-40-110-118-112-78 2-88 52-118 112z" fill="#6d4c33" {s}/>'
+    elif kind == "fedora":
+        body = (f'<path d="M-150 {t + 52}c40-24 260-24 300 0-40 20-260 20-300 0z" fill="#4a3f36" {s}/>'
+                f'<path d="M-86 {t + 46}c-6-70 16-110 86-110s92 40 86 110c-56 10-116 10-172 0z" fill="#4a3f36" {s}/>'
+                f'<path d="M-84 {t + 22}c56 10 112 10 168 0v20c-56 10-112 10-168 0z" fill="#22201c"/>')
+    elif kind == "ushanka":
+        body = (f'<path d="M-112 {t + 56}c-4-120 228-120 224 0z" fill="#6b4f3a" {s}/>'
+                f'<path d="M-118 {t + 30}h236v44h-236z" fill="#9a7a5c" {s}/>'
+                f'<path d="M-124 {t + 70}c-4 50 6 90 22 110 14-20 22-60 18-110z" fill="#9a7a5c" {s}/>'
+                f'<path d="M124 {t + 70}c4 50-6 90-22 110-14-20-22-60-18-110z" fill="#9a7a5c" {s}/>'
+                f'<circle cx="0" cy="{t + 52}" r="12" fill="#d94a3a" {s}/>')
     else:
         body = (f'<path d="M-100 {t + 52}c10-90 190-90 200 0z" fill="#3f6b8f" {s}/>'
                 f'<path d="M60 {t + 20}l80-30-30 62z" fill="#d94a3a" {s}/>')
@@ -205,22 +238,23 @@ def _head(hero, mood, look, skin, hair, hat) -> str:
     return "".join(g)
 
 
-def _figure(item: dict, hero: bool) -> str:
+def _figure(item: dict, hero: bool, outfit: str = "tunic") -> str:
     arms = item.get("arms") or ("down", "down")
     legs = _need(item.get("legs", "stand"), LEGS, "поза ног")
     mood = _need(item.get("mood", "neutral"), MOODS, "настроение")
     hat = item.get("hat")
     if hat:
         _need(hat, HATS, "шапка")
+    suit = _need(item.get("outfit", outfit), OUTFITS, "одежда") == "suit"
     seed = int(item.get("x", 0)) // 7
     tunic = item.get("tunic") or (HERO_TUNIC if hero else "#8a7a66")
     skin = HERO_SKIN if hero else PEOPLE_SKIN[seed % len(PEOPLE_SKIN)]
     hair = HERO_HAIR if hero else PEOPLE_HAIR[seed % len(PEOPLE_HAIR)]
-    g = ['<ellipse class="shadow" cx="0" cy="8" rx="105" ry="17" fill="#2a2018" opacity=".32"/>', _legs(legs, HERO_HOSE)]
+    g = ['<ellipse class="shadow" cx="0" cy="8" rx="105" ry="17" fill="#2a2018" opacity=".32"/>', _legs(legs, SUIT_TROUSERS if suit else HERO_HOSE, _shoe if suit else _boot)]
     if not hero:
         g.append(_limb([(0, -246), (0, -224)], 24, skin))
-    g.append(_tunic(tunic))
-    if hero:
+    g.append(_suit(tunic) if suit else _tunic(tunic))
+    if hero and not suit:
         g.append(_hero_gear())
     for side, name in zip((1, -1), arms):
         (ex, ey), (hx, hy) = ARMS[_need(name, ARMS, "поза руки")]
@@ -236,7 +270,7 @@ def _figure(item: dict, hero: bool) -> str:
     return f'<g transform="translate({item["x"]} {item["y"]}) scale({sx} {scale})">{"".join(g)}</g>'
 
 
-def _crowd(item: dict) -> str:
+def _crowd(item: dict, outfit: str = "tunic") -> str:
     rnd = random.Random(item.get("seed", 1))
     rows = CROWD_ROWS[:max(1, min(int(item.get("rows", 3)), len(CROWD_ROWS)))]
     gap = item.get("gap")
@@ -247,9 +281,9 @@ def _crowd(item: dict) -> str:
             person = {"x": round(x), "y": y, "scale": scale,
                       "arms": (rnd.choice(("reachup", "up", "down")), rnd.choice(("up", "down"))),
                       "mood": rnd.choice(("shock", "shock", "sad", "neutral")), "tunic": rnd.choice(CROWD_TUNICS),
-                      "hat": rnd.choice(CROWD_HATS), "flip": x > FRAME_W / 2, "look": (rnd.randint(-8, 0), -9)}
+                      "hat": rnd.choice(SUIT_CROWD_HATS if outfit == "suit" else CROWD_HATS), "flip": x > FRAME_W / 2, "look": (rnd.randint(-8, 0), -9)}
             if not (gap and row == len(rows) - 1 and gap[0] < x < gap[1]):
-                people.append(_figure(person, False))
+                people.append(_figure(person, False, outfit))
     return "".join(people)
 
 
@@ -310,14 +344,14 @@ def _prop(item: dict, root: Path) -> str:
     return f'<g transform="translate({item["x"]} {item["y"]}) scale({sx} {scale})">{body}</g>'
 
 
-def _items(items: list, root: Path) -> tuple[str, str]:
+def _items(items: list, root: Path, outfit: str = "tunic") -> tuple[str, str]:
     drawing, text = [], []
     for item in items or []:
         kind = _need(item.get("kind"), ITEM_KINDS, "элемент")
         if kind in ("hero", "person"):
-            drawing.append(_figure(item, kind == "hero"))
+            drawing.append(_figure(item, kind == "hero", outfit))
         elif kind == "crowd":
-            drawing.append(_crowd(item))
+            drawing.append(_crowd(item, outfit))
         elif kind == "prop":
             drawing.append(_prop(item, root))
         elif kind == "svg":
@@ -335,13 +369,13 @@ def panel_boxes(count: int) -> list[tuple[float, float]]:
     return [(PANEL_MARGIN + i * (w + PANEL_GAP), w) for i in range(count)]
 
 
-def _panels(panels: list, root: Path) -> tuple[str, str]:
+def _panels(panels: list, root: Path, outfit: str = "tunic") -> tuple[str, str]:
     drawing = [f'<rect width="{FRAME_W}" height="{FRAME_H}" fill="{PAPER}"/>']
     text = []
     h = PANEL_BOTTOM - PANEL_TOP
     for i, (panel, (x, w)) in enumerate(zip(panels, panel_boxes(len(panels)))):
         back = "".join(_background(root, panel.get("background", "plain")))
-        body, words = _items(panel.get("items"), root)
+        body, words = _items(panel.get("items"), root, panel.get("outfit", outfit))
         drawing.append(
             f'<clipPath id="panel{i}"><rect x="{x}" y="{PANEL_TOP}" width="{w}" height="{h}"/></clipPath>'
             f'<g clip-path="url(#panel{i})"><svg x="{x}" y="{PANEL_TOP}" width="{w}" height="{h}" '
@@ -353,11 +387,12 @@ def _panels(panels: list, root: Path) -> tuple[str, str]:
 
 def compile_svg(spec: dict, font: str, root: Path = LIBRARY) -> str:
     picture = ""
+    outfit = spec.get("outfit", "tunic")
     if spec.get("panels"):
-        drawing, text = _panels(spec["panels"], root)
+        drawing, text = _panels(spec["panels"], root, outfit)
     else:
         picture, back = _background(root, spec.get("background", "plain"))
-        body, text = _items(spec.get("items"), root)
+        body, text = _items(spec.get("items"), root, outfit)
         drawing = back + body
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{FRAME_W}" height="{FRAME_H}" viewBox="0 0 {FRAME_W} {FRAME_H}"><defs>
 <filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter>
@@ -466,6 +501,8 @@ def _figure_errors(item: dict) -> list[str]:
                                  (item.get("mood", "neutral"), MOODS, "настроение")):
         if value not in allowed:
             errs.append(f"неизвестно: {what} {value!r}")
+    if item.get("outfit") and item["outfit"] not in OUTFITS:
+        errs.append(f"неизвестно: одежда {item['outfit']!r}")
     if item.get("hat") and item["hat"] not in HATS:
         errs.append(f"неизвестно: шапка {item['hat']!r}")
     if item.get("tunic") and not COLOR.fullmatch(str(item["tunic"])):
@@ -563,13 +600,14 @@ def _background_errors(name: str, root: Path) -> list[str]:
 
 def check_spec(spec: dict, measure: Callable[[str, int], float], root: Path = LIBRARY) -> list[str]:
     """Брак, который видно по описанию, без рисования."""
+    outfits = [spec.get("outfit")] + [p.get("outfit") for p in spec.get("panels") or []]
+    errs = [f"неизвестно: одежда {o!r}" for o in outfits if o and o not in OUTFITS]
     if spec.get("panels"):
-        errs = []
         for panel in spec["panels"]:
             errs += _background_errors(panel.get("background", "plain"), root)
             errs += _items_errors(panel.get("items"), measure, root)
         return errs
-    return _background_errors(spec.get("background", "plain"), root) + _items_errors(spec.get("items"), measure, root)
+    return errs + _background_errors(spec.get("background", "plain"), root) + _items_errors(spec.get("items"), measure, root)
 
 
 def _thumbnail(run_dir: Path, visual: dict):

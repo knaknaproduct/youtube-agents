@@ -278,3 +278,39 @@ def test_hero_has_long_hair_and_person_has_no_scarf():
 def test_every_pose_and_mood_gives_valid_svg(legs, mood):
     item = {"kind": "hero", "x": 1, "y": 2, "legs": legs, "mood": mood, "hat": "crown"}
     ET.fromstring(compile_svg({"background": "plain", "items": [item]}, "Neucha"))
+
+
+def test_suit_outfit_has_tie_and_no_medieval_belt():
+    svg = compile_svg({"background": "plain", "outfit": "suit",
+                       "items": [{"kind": "person", "x": 900, "y": 900, "tunic": "#334455"}]}, "Neucha")
+    assert 'class="tie"' in svg and drawing.BELT not in svg and "#334455" in svg
+
+
+def test_hero_in_suit_keeps_scarf_and_drops_pouch():
+    svg = compile_svg({"background": "plain", "outfit": "suit", "items": [{"kind": "hero", "x": 900, "y": 900}]}, "Neucha")
+    assert drawing.SCARF in svg and 'class="tie"' in svg and "#8a5d34" not in svg
+
+
+def test_figure_outfit_overrides_frame_outfit():
+    svg = compile_svg({"background": "plain", "outfit": "suit",
+                       "items": [{"kind": "person", "x": 900, "y": 900, "outfit": "tunic"}]}, "Neucha")
+    assert 'class="tie"' not in svg and drawing.BELT in svg
+
+
+def test_crowd_and_panels_follow_frame_outfit():
+    crowd = compile_svg({"background": "plain", "outfit": "suit", "items": [{"kind": "crowd", "rows": 2, "seed": 3}]}, "Neucha")
+    panels = compile_svg({"outfit": "suit", "panels": [{"title": "1", "background": "plain",
+                          "items": [{"kind": "person", "x": 900, "y": 900}]}]}, "Neucha")
+    assert drawing.BELT not in crowd and 'class="tie"' in crowd and 'class="tie"' in panels
+
+
+@pytest.mark.parametrize("hat", ["fedora", "ushanka"])
+def test_modern_hats_give_valid_svg(hat):
+    item = {"kind": "person", "x": 900, "y": 900, "hat": hat, "outfit": "suit"}
+    ET.fromstring(compile_svg({"background": "plain", "items": [item]}, "Neucha"))
+    assert not errs(item)
+
+
+def test_unknown_outfit_is_reported():
+    assert errs(dict(HERO, outfit="toga"))
+    assert check_spec({"background": "plain", "outfit": "toga", "items": []}, half)
