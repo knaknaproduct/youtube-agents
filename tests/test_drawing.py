@@ -314,3 +314,14 @@ def test_modern_hats_give_valid_svg(hat):
 def test_unknown_outfit_is_reported():
     assert errs(dict(HERO, outfit="toga"))
     assert check_spec({"background": "plain", "outfit": "toga", "items": []}, half)
+
+
+def test_sheets_for_one_chapter_and_for_fixes(tmp_path):
+    run = _sheet_run(tmp_path, 3)
+    tl = json.loads((run / "timeline.json").read_text("utf-8"))
+    tl["chapters"].append({"id": 2, "scenes": [{"id": "2-1", "visual": {"type": "drawing", "path": "assets/graphics/d1.png"}}]})
+    (run / "timeline.json").write_text(json.dumps(tl), "utf-8")
+    assert [p.name for p in make_sheets(run, chapter="2")] == ["ch02_01.jpg"]
+    assert [p.name for p in make_sheets(run, scenes=["1-2", "2-1"])] == ["fix_01.jpg"]
+    with pytest.raises(ValueError):
+        make_sheets(run, chapter="7")

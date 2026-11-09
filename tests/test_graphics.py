@@ -290,3 +290,36 @@ def test_chart_label_replaces_value_above_bar(tmp_path, monkeypatch):
     monkeypatch.setattr(Axes, "text", lambda self, x, y, s, *a, **k: seen.append(s) or original(self, x, y, s, *a, **k))
     render_chart({**CHART, "kind": "bar", "labels": {"0": "200+"}}, style, 4, tmp_path / "g.mp4")
     assert "200+" in seen
+
+
+def _chapter_run(tmp_path):
+    run = tmp_path / "run"
+    specs = run / "assets" / "graphics" / "specs"
+    specs.mkdir(parents=True)
+    tl = {"channel": "history", "chapters": [
+        {"id": 1, "title": "Глава", "scenes": [
+            {"id": "1-1", "voiceover": "а", "visual": {"type": "drawing", "query": "q1"}},
+            {"id": "1-2", "voiceover": "б", "visual": {"type": "chart", "spec": CHART, "data_source": "https://x"}},
+            {"id": "1-3", "voiceover": "в", "visual": {"type": "drawing"}}]},
+        {"id": 2, "title": "Другая", "scenes": [{"id": "2-1", "voiceover": "г", "visual": {"type": "drawing"}}]}]}
+    (run / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), "utf-8")
+    for sid in ("1-1", "1-2", "2-1"):
+        (specs / f"{sid}.json").write_text(json.dumps({"background": "plain", "n": sid}), "utf-8")
+    return run
+
+
+def test_set_drawings_assigns_whole_chapter_and_keeps_charts(tmp_path, capsys):
+    run = _chapter_run(tmp_path)
+    assert graphics.main(["--run", str(run), "--set-drawings", "1"]) == 1  # у 1-3 нет описания
+    out = capsys.readouterr().out
+    assert "назначено рисунков 1" in out and "1-3" in out
+    s11, s12, s13 = load_timeline(run)["chapters"][0]["scenes"]
+    assert s11["visual"] == {"type": "drawing", "spec": {"background": "plain", "n": "1-1"}, "query": "q1"}
+    assert s12["visual"]["type"] == "chart" and s12["visual"]["spec"] == CHART
+    assert "spec" not in s13["visual"]
+    assert "spec" not in load_timeline(run)["chapters"][1]["scenes"][0]["visual"]
+
+
+def test_set_drawings_unknown_chapter(tmp_path, capsys):
+    assert graphics.main(["--run", str(_chapter_run(tmp_path)), "--set-drawings", "9"]) == 2
+    assert "главы 9" in capsys.readouterr().err

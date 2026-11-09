@@ -6,5 +6,9 @@
       "Bash(cat .env*)",
       "Bash(printenv:*)"
     ]
+  },
+  "enabledPlugins": {
+    "ecc@ecc": false,
+    "last30days@last30days-skill": false
   }
 }

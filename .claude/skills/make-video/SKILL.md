@@ -1,6 +1,6 @@
 ---
 name: make-video
-description: Полный цикл длинного ролика для YouTube от задачи до final.mp4, обложки и материалов для публикации, с тремя остановками на решение пользователя, а в формате стикмена с четырьмя. Запуск /make-video --channel science|history|business [--format stickman-joke|stickman-mystery] [--narrator friend|ironist|storyteller] [--target-sec N] <задача>.
+description: Полный цикл длинного ролика для YouTube от задачи до final.mp4, обложки и материалов для публикации, с тремя остановками на решение пользователя, а в формате стикмена с четырьмя. Запуск /make-video --channel science|history|business [--format stickman-joke|stickman-mystery] [--narrator friend|ironist|storyteller] [--target-sec N] <задача>. Продолжение с места остановки: /make-video --resume <RUN>.
 ---
 
 # /make-video
@@ -21,8 +21,34 @@ description: Полный цикл длинного ролика для YouTube 
 python3 -c "import sys; from tools.common import write_status; write_status(*sys.argv[1:5])" "RUN" topics waiting_human "выбор темы"
 ```
 
+**Новый разговор на каждый этап.** Длинный разговор дорог: каждый ход перечитывает всё сказанное.
+На каждом СТОПе после показа материалов добавь строку: «Ответ можно дать и в новом разговоре:
+`/make-video --resume "RUN"` — так дешевле». Пользователь сам решает, где продолжать.
+
 **Если инструмент упал:** покажи ошибку как есть, скажи, что этап помечен `failed`, предложи
 повторить и не иди дальше. Повторный запуск продолжает с места сбоя: готовое не переделывается.
+
+## Продолжение: `--resume RUN`
+
+Канал и формат возьми из `RUN/timeline.json` (`channel`, `format`), до сценария из пути `RUN`
+и `RUN/topics.json`; рассказчик уже в `RUN/narrator.md`. Прочитай `RUN/status.json` и продолжи с
+первого невыполненного пункта. Сделанное заново не запускай.
+
+| Состояние | Куда идти |
+|---|---|
+| `topics waiting_human` | СТОП 1, темы из `RUN/topics.json` |
+| `topics done`, нет `outline.md` | раздел 2 |
+| `outline waiting_human` | СТОП 2 |
+| `outline done`, нет `script waiting_human` и `script done` | раздел 3; глава с готовым `script/NN.json` не пишется заново |
+| `script waiting_human` | СТОП 3 |
+| `script done`, в `timeline.json` пустой `music` | раздел 4 |
+| музыка есть, нет `visuals waiting_human` и `visuals done` | раздел 5; главы, где у каждой сцены есть `visual.spec`, пропусти |
+| `visuals waiting_human` | СТОП 4, листы из `RUN/assets/graphics/sheets/` |
+| `visuals done` или запуск без формата с готовым видеорядом, нет `final.mp4` | раздел 6 |
+| есть `final.mp4`, нет `qa.md` | раздел 8 |
+| есть `qa.md`, нет `youtube/metadata.md` | раздел 9 |
+
+Этап `failed`: покажи его пояснение и повтори этот этап.
 
 ## 0. Подготовка
 
@@ -65,8 +91,9 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 ## СТОП 3: утверждение сценария
 
 Статус `script waiting_human "утверждение сценария"`. Покажи `RUN/script.md` и строки из
-`RUN/sources.md`, кроме `подтверждено`. **Жди «ок» или правок.** Правки меняют только указанные
-главы: правки о манере и языке — copywriter, правки о содержании — scriptwriter и затем copywriter для изменённых сцен. После этого шаги 3–5 из раздела 3. После «ок» статус `script done "утверждён"`.
+`RUN/sources.md`, кроме `подтверждено`. **Жди «ок» или правок.** Механические правки (цифры
+словами, написание названий, опечатки) вноси сам прямо в `voiceover` нужных сцен `RUN/script/*.json`, без
+агентов. Остальные правки меняют только указанные главы: правки о манере и языке — copywriter, правки о содержании — scriptwriter и затем copywriter для изменённых сцен. После этого шаги 3–5 из раздела 3. После «ок» статус `script done "утверждён"`.
 
 ## 4. Музыка
 
@@ -81,13 +108,18 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 
 **С форматом:**
 
-1. Вызови **illustrator** с `RUN` и `FORMAT`. Фоны он заказывает через `python3 -m tools.backgrounds`.
+1. Вызови **illustrator** отдельно для каждой главы, по порядку: `RUN`, `FORMAT`, номер главы. Так у
+   каждого запуска короткий контекст. Фоны он заказывает через `python3 -m tools.backgrounds`; список
+   заказанных фонов передавай следующему запуску, чтобы фоны переходили из главы в главу.
 2. `python3 -m tools.validate --run "RUN" --stage visuals`. Ошибки — illustrator только для этих сцен.
 3. `python3 -m tools.graphics --run "RUN"`
 4. `python3 -m tools.drawing --run "RUN" --sheets`
+5. Сам просмотри все листы по «Планке качества» из `.claude/agents/illustrator.md`. Брак верни
+   illustrator списком сцен, затем шаги 2–3 и `python3 -m tools.drawing --run "RUN" --sheets --scenes <сцены>`:
+   открывай только этот лист исправлений, а не все листы заново.
 
-**СТОП 4: утверждение кадров.** Статус `visuals waiting_human "утверждение кадров"`. Покажи листы из
-`RUN/assets/graphics/sheets/`. **Жди «ок» или номера сцен с правками.** Правки — illustrator для этих
+**СТОП 4: утверждение кадров.** Статус `visuals waiting_human "утверждение кадров"`. Покажи листы
+`sheet_*.jpg` из `RUN/assets/graphics/sheets/`. **Жди «ок» или номера сцен с правками.** Правки — illustrator для этих
 сцен, затем шаги 2–4. После «ок» статус `visuals done "утверждены"`, переходи к разделу 6.
 
 **Без формата:**
@@ -96,23 +128,24 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 2. `python3 -m tools.validate --run "RUN" --stage visuals`. Ошибки — visual-planner только для этих сцен.
 3. `python3 -m tools.graphics --run "RUN"`
 
-## 6. Озвучка
+## 6. Озвучка и сборка
 
-1. `python3 -m tools.tts --run "RUN"`. Ошибка `No audio was received` — случайный отказ сервиса: подожди
-   минуту и повтори, до 5 раз. Готовые реплики не переделываются.
-2. `python3 -m tools.validate --run "RUN" --stage tts`
-3. Клип короче реплики — visual-planner для этих сцен, затем шаг 5.2–5.3 и снова этот раздел, до 3
+1. Придумай заголовок обложки до 4 слов, последнее слово самое важное. Он не утверждает того, чего не
+   было (вопрос вместо утверждения, если факт спорный).
+2. `python3 -m tools.produce --run "RUN" --title "<заголовок>"`: озвучка, её проверка, сборка, финальная
+   проверка и обложка одной командой. Отказы edge-tts команда пережидает сама: 5 кругов с паузой в минуту,
+   готовые реплики не переделываются. Запускай в фоне, если ждать больше двух минут.
+3. Команда остановилась на «проверка озвучки»: смотри шаг 4. На другом шаге — покажи ошибку как есть.
+4. Клип короче реплики — visual-planner для этих сцен, затем шаг 5.2–5.3 и снова этот раздел, до 3
    кругов. Реплика длиннее 15 секунд — scriptwriter разбивает сцену, затем шаг 3 раздела 3 и раздел 6.
    **С форматом** шаг другой. Реплика длиннее лимита в 8 секунд — scriptwriter разбивает сцену, затем шаг 3
    раздела 3 и **illustrator** только для новых сцен, шаги 2–4 раздела 5, СТОП 4 только по новым кадрам и снова
    этот раздел. Клипов у рисунков нет, visual-planner не вызывай.
 
-## 7. Сборка
+## 7. Отдельные шаги
 
-1. `python3 -m tools.render --run "RUN"`
-2. `python3 -m tools.validate --run "RUN" --stage render --final`
-3. Придумай заголовок обложки до 4 слов, последнее слово самое важное:
-   `python3 -m tools.cover --run "RUN" --title "<заголовок>"`
+Если нужно повторить только часть: `python3 -m tools.tts --run "RUN"`, `python3 -m tools.render --run "RUN"`,
+`python3 -m tools.validate --run "RUN" --stage render --final`, `python3 -m tools.cover --run "RUN" --title "..."`.
 
 ## 8. Проверка качества
 

@@ -11,15 +11,17 @@ H.264/AAC) и материалы для ручной публикации. Тр�
 ## Команды
 
 - `/make-video --channel <канал> [--format stickman-joke|stickman-mystery] [--narrator friend|ironist|storyteller] [--target-sec N] <задача>` — полный цикл (`.claude/skills/make-video/`).
+- `/make-video --resume "RUN"` — продолжить с места остановки по `status.json`, лучше в новом разговоре.
 - `python3 -m tools.doctor` — проверка установки.
 - `python3 -m tools.validate --run "RUN" --stage topics|script|visuals|tts|render [--final]`
 - `python3 -m tools.script_merge --run "RUN" --channel C --target-sec N` — главы в `timeline.json`, `script.md`.
 - `python3 -m tools.stock_search`, `python3 -m tools.archive_search`, `python3 -m tools.music_search` — поиск материалов.
-- `python3 -m tools.graphics --run "RUN"` — заставки и графика; с `--set` назначает сцене график.
+- `python3 -m tools.graphics --run "RUN"` — заставки и графика; с `--set` назначает сцене кадр, с `--set-drawings N` все рисунки главы.
 - `python3 -m tools.geo --download` — данные для карт.
 - `python3 -m tools.backgrounds --name N --prompt "..."` — заказать богатый фон.
-- `python3 -m tools.drawing --run "RUN" --sheets` — листы кадров для просмотра.
-- `python3 -m tools.tts --run "RUN"`, `python3 -m tools.render --run "RUN"`.
+- `python3 -m tools.drawing --run "RUN" --sheets [--chapter N | --scenes 2-3,2-7]` — листы кадров для просмотра.
+- `python3 -m tools.produce --run "RUN" --title "..."` — озвучка, сборка, проверки и обложка одной командой.
+- `python3 -m tools.tts --run "RUN"`, `python3 -m tools.render --run "RUN"` — те же шаги по отдельности.
 - `python3 -m tools.cover --run "RUN" --title "..."`, `python3 -m tools.metadata --run "RUN"`.
 - Тесты: `python3 -m pytest`.
 

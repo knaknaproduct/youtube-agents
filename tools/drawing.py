@@ -623,17 +623,25 @@ def _thumbnail(run_dir: Path, visual: dict):
         return Image.open(frame).convert("RGB").copy()
 
 
-def make_sheets(run_dir: Path, per_sheet: int = 12) -> list[Path]:
-    """Листы кадров с номерами сцен для просмотра глазами."""
+def make_sheets(run_dir: Path, per_sheet: int = 12, chapter: str | None = None,
+                scenes: list[str] | None = None) -> list[Path]:
+    """Листы кадров с номерами сцен для просмотра глазами. `chapter` — только эта глава
+    (листы ch<NN>_<n>.jpg), `scenes` — только эти сцены (листы fix_<n>.jpg), иначе все (sheet_<n>.jpg)."""
     from PIL import Image, ImageDraw, ImageFont
 
-    from tools.common import iter_scenes, load_timeline
+    from tools.common import load_timeline
 
     run_dir = Path(run_dir)
     folder = run_dir / "assets" / "graphics" / "sheets"
     folder.mkdir(parents=True, exist_ok=True)
+    tl = load_timeline(run_dir)
+    chosen = [sc for ch in tl.get("chapters") or [] if chapter is None or str(ch.get("id")) == str(chapter)
+              for sc in ch.get("scenes") or [] if scenes is None or sc.get("id") in scenes]
+    if not chosen:
+        raise ValueError("нет сцен для листа: проверь номер главы или сцен")
+    prefix = "fix" if scenes is not None else f"ch{int(chapter):02d}" if chapter is not None else "sheet"
     shown = []
-    for scene in iter_scenes(load_timeline(run_dir)):
+    for scene in chosen:
         try:
             shown.append((scene["id"], _thumbnail(run_dir, scene["visual"])))
         except (KeyError, OSError, subprocess.SubprocessError):
@@ -648,7 +656,7 @@ def make_sheets(run_dir: Path, per_sheet: int = 12) -> list[Path]:
             sheet.paste(image.resize((SHEET_W, SHEET_H)), (x, y))
             painter.rectangle((x, y, x + 96, y + SHEET_LABEL_PX + 8), fill="black")
             painter.text((x + 6, y + 2), scene_id, fill="white", font=font)
-        out = folder / f"sheet_{n:02d}.jpg"
+        out = folder / f"{prefix}_{n:02d}.jpg"
         sheet.save(out, quality=88)
         sheets.append(out)
     return sheets
@@ -658,11 +666,14 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Листы рисованных кадров запуска")
     ap.add_argument("--run", required=True)
     ap.add_argument("--sheets", action="store_true", help="собрать листы по 12 кадров")
+    ap.add_argument("--chapter", help="только сцены этой главы")
+    ap.add_argument("--scenes", help="только эти сцены через запятую, например 2-3,2-7")
     args = ap.parse_args(argv)
     if not args.sheets:
         ap.error("укажите --sheets")
+    only = [s.strip() for s in args.scenes.split(",") if s.strip()] if args.scenes else None
     try:
-        for path in make_sheets(Path(args.run)):
+        for path in make_sheets(Path(args.run), chapter=args.chapter, scenes=only):
             print(path)
     except (OSError, ValueError, KeyError) as e:
         print(str(e), file=sys.stderr)

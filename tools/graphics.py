@@ -298,16 +298,51 @@ def render_run(run_dir: Path, config: dict) -> list[Path]:
     return drawn
 
 
-def set_visual(run_dir: Path, scene_id: str, kind: str, spec: dict, data_source: str = "") -> dict:
-    """Назначает сцене карту, график или таймлайн."""
-    tl = load_timeline(run_dir)
-    scene = find_scene(tl, scene_id)
+def _assign(scene: dict, kind: str, spec: dict, data_source: str = "") -> dict:
     query = (scene.get("visual") or {}).get("query")  # по нему script_merge узнаёт назначенный кадр
     scene["visual"] = {"type": kind, "spec": spec, **({"query": query} if query else {})}
     if data_source:
         scene["visual"]["data_source"] = data_source
-    save_timeline(run_dir, tl)
     return scene["visual"]
+
+
+def _read_spec(path: Path) -> dict:
+    try:
+        return json.loads(Path(path).read_text("utf-8"))
+    except ValueError as e:
+        raise RuntimeError(f"неверный spec в {path}: {e}") from None
+
+
+def set_visual(run_dir: Path, scene_id: str, kind: str, spec: dict, data_source: str = "") -> dict:
+    """Назначает сцене карту, график, таймлайн или рисунок."""
+    tl = load_timeline(run_dir)
+    visual = _assign(find_scene(tl, scene_id), kind, spec, data_source)
+    save_timeline(run_dir, tl)
+    return visual
+
+
+def set_drawings(run_dir: Path, chapter_id: str) -> tuple[list[str], list[str]]:
+    """Назначает рисунки всем сценам главы по файлам specs/<сцена>.json за один вызов.
+    Сцены с картой, графиком или таймлайном не трогает: их назначают по одной через --set.
+    Возвращает назначенные сцены и сцены без файла описания."""
+    run_dir = Path(run_dir)
+    tl = load_timeline(run_dir)
+    chapter = next((ch for ch in tl.get("chapters") or [] if str(ch.get("id")) == str(chapter_id)), None)
+    if chapter is None:
+        raise RuntimeError(f"В timeline.json нет главы {chapter_id}")
+    folder = run_dir / "assets" / "graphics" / "specs"
+    done, missing = [], []
+    for scene in chapter.get("scenes") or []:
+        if (scene.get("visual") or {}).get("type") in RENDERERS:
+            continue
+        path = folder / f"{scene['id']}.json"
+        if not path.exists():
+            missing.append(scene["id"])
+            continue
+        _assign(scene, "drawing", _read_spec(path))
+        done.append(scene["id"])
+    save_timeline(run_dir, tl)
+    return done, missing
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -317,16 +352,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--type", choices=sorted([*RENDERERS, "drawing"]), help="с --set: map, chart, timeline или drawing")
     ap.add_argument("--spec-file", help="с --set: JSON с параметрами рисунка")
     ap.add_argument("--data-source", default="", help="с --set: ссылка на источник данных из sources.md")
+    ap.add_argument("--set-drawings", metavar="CHAPTER",
+                    help="назначить рисунки всем сценам главы по specs/<сцена>.json")
     args = ap.parse_args(argv)
     if args.set and not (args.type and args.spec_file):
         ap.error("--set работает вместе с --type и --spec-file")
     try:
         if args.set:
-            try:
-                spec = json.loads(Path(args.spec_file).read_text("utf-8"))
-            except ValueError as e:
-                raise RuntimeError(f"неверный spec в {args.spec_file}: {e}") from None
-            print(set_visual(Path(args.run), args.set, args.type, spec, args.data_source))
+            print(set_visual(Path(args.run), args.set, args.type, _read_spec(Path(args.spec_file)), args.data_source))
+        elif args.set_drawings:
+            done, missing = set_drawings(Path(args.run), args.set_drawings)
+            print(f"глава {args.set_drawings}: назначено рисунков {len(done)}")
+            if missing:
+                print(f"нет файла описания: {', '.join(missing)}")
+                return 1
         else:
             print(f"нарисовано: {len(render_run(Path(args.run), load_config()))}")
     except (OSError, RuntimeError, ValueError, KeyError) as e:
