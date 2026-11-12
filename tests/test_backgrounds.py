@@ -154,3 +154,18 @@ def test_cloudflare_4xx_is_client_error_without_retry(monkeypatch):
     with pytest.raises(ClientError):
         cloudflare_image("p", 1024, 576, opener=opener)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("code", [401, 403])
+def test_cloudflare_bad_key_is_auth_error_not_client_error(monkeypatch, code):
+    from tools.backgrounds import AuthError, ClientError
+    _cf_env(monkeypatch)
+    calls = []
+
+    def opener(request, timeout=None, context=None):
+        calls.append(1)
+        raise urllib.error.HTTPError("u", code, "no", {}, io.BytesIO(b"denied"))
+
+    with pytest.raises(AuthError) as err:
+        cloudflare_image("p", 1024, 576, opener=opener)
+    assert not isinstance(err.value, ClientError) and len(calls) == 1
