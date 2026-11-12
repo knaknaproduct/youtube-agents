@@ -104,7 +104,7 @@ def test_pick_ref_downloads_into_refs_and_records_license(tmp_path, monkeypatch)
     assert sorted(p.name for p in (tmp_path / "assets" / "refs").iterdir()) == ["refs.json", "vase.jpg"]
     rec = mod.load_refs(tmp_path)["vase"]
     assert rec == {"path": "assets/refs/vase.jpg", "source": "Wikimedia Commons", "url": CC_BY["url"],
-                   "license": "CC BY 4.0", "attribution": "Иван", "width": 2000, "height": 1200}
+                   "license": "CC BY 4.0", "attribution": "Иван", "width": 1024, "height": 512}
     assert not list((tmp_path / "assets" / "refs").glob("*.part"))
 
 

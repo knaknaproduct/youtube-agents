@@ -140,3 +140,17 @@ def test_cloudflare_quota_is_not_retried(monkeypatch):
     with pytest.raises(QuotaError):
         cloudflare_image("p", 1024, 576, opener=opener)
     assert len(calls) == 1
+
+
+def test_cloudflare_4xx_is_client_error_without_retry(monkeypatch):
+    from tools.backgrounds import ClientError
+    _cf_env(monkeypatch)
+    calls = []
+
+    def opener(request, timeout=None, context=None):
+        calls.append(1)
+        raise urllib.error.HTTPError("u", 400, "bad", {}, io.BytesIO(b"filtered"))
+
+    with pytest.raises(ClientError):
+        cloudflare_image("p", 1024, 576, opener=opener)
+    assert len(calls) == 1

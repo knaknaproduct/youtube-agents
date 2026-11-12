@@ -94,8 +94,9 @@ def test_images_go_cast_then_refs(tmp_path):
     go(run, root, fake)
     names = [p.name for p in fake.calls[0]["images"]]
     assert names == ["zhenya.jpg", "boss.jpg", "car.jpg"]
-    assert "image 1 (Женя): рыжий" in fake.calls[0]["prompt"]
-    assert "image 2 (Босс): седой" in fake.calls[0]["prompt"]
+    assert "image 1: рыжий" in fake.calls[0]["prompt"]
+    assert "image 2: седой" in fake.calls[0]["prompt"]
+    assert "Женя" not in fake.calls[0]["prompt"]
 
 
 def test_pending_cast_drawn_before_its_scenes_and_marked(tmp_path):
@@ -247,3 +248,56 @@ def test_left_text_plural():
     from tools.paint import left_text
     assert [left_text(n) for n in (1, 3, 5, 11, 22)] == [
         "осталось 1 кадр", "осталось 3 кадра", "осталось 5 кадров", "осталось 11 кадров", "осталось 22 кадра"]
+
+
+def test_prompt_parts_are_separate_sentences():
+    prompt, _ = paint.build_prompt({"prompt": "a car.", "cast": ["zhenya"]},
+                                   {"zhenya": {"name": "Женя", "description": "red hair."}})
+    assert ". image 1: red hair. a car. " in prompt and ".." not in prompt and prompt.endswith("blank signs.")
+
+
+def test_model_independent_of_background_model(tmp_path):
+    run, root = make(tmp_path, scene_ids=("1-1",))
+    fake = Fake()
+    go(run, root, fake)
+    rec = json.loads((run / "assets" / "images" / "paint" / "paint.json").read_text("utf-8"))["1-1"]
+    assert rec["model"] == paint.MODEL
+    cfg2 = dict(CFG, background_model="other")
+    rep = paint.paint_run(run, "fake", cfg2, engines={"fake": fake}, log=lambda s: None, channels_root=root)
+    assert rep["drawn"] == []
+
+
+def test_cloudflare_client_error_is_paint_failed_for_that_scene(tmp_path, monkeypatch):
+    from tools.backgrounds import ClientError
+
+    def boom(prompt, w, h, images):
+        raise ClientError("Cloudflare ответил 400: фильтр")
+
+    monkeypatch.setattr(paint, "cloudflare_image", boom)
+    with pytest.raises(PaintFailed):
+        paint.cloudflare_engine("p", [], 1, tmp_path / "o.jpg", CFG)
+    run, root = make(tmp_path, scene_ids=("1-1",))
+    rep = paint.paint_run(run, "cf", CFG, engines={"cf": paint.cloudflare_engine}, log=lambda s: None,
+                          channels_root=root)
+    assert rep["failed"] == ["1-1"]
+
+
+def test_runtime_error_names_the_scene(tmp_path):
+    run, root = make(tmp_path, scene_ids=("1-1",))
+    with pytest.raises(RuntimeError, match="1-1"):
+        go(run, root, Fake(fail={1: RuntimeError("сеть")}))
+
+
+def test_default_log_flushes(capsys, monkeypatch):
+    seen = {}
+    monkeypatch.setattr("builtins.print", lambda *a, **k: seen.update(k))
+    paint._log("x")
+    assert seen.get("flush") is True
+
+
+def test_cast_redraw_wrong_channel_is_error(tmp_path, monkeypatch, capsys):
+    run, root = make(tmp_path)
+    monkeypatch.setitem(paint.ENGINES, "fake", Fake())
+    code = paint.main(["--channel", "science", "--cast-redraw", "zhenya", "--run", str(run),
+                       "--engine", "fake"], config=CFG, channels_root=root)
+    assert code == 2 and "history" in capsys.readouterr().err

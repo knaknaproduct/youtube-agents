@@ -90,6 +90,7 @@ def attribution_lines(tl: dict, records: dict, refs: dict | None = None) -> list
         if v.get("type") == "archive" and v.get("attribution") and not _no_credit_needed(v.get("license", "")):
             lines.append(f"{v['attribution']}, {v['source']}, {v['license']} ({v['url']})")
     for ref in (refs or {}).values():
-        if ref.get("attribution") and not _no_credit_needed(ref.get("license", "")):
-            lines.append(f"{ref['attribution']}, {ref['source']}, {ref['license']} ({ref['url']})")
+        if not _no_credit_needed(ref.get("license", "")):
+            who = ref.get("attribution") or ref["source"]
+            lines.append(f"{who}, {ref['source']}, {ref['license']} ({ref['url']})")
     return list(dict.fromkeys(lines))

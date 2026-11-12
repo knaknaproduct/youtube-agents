@@ -57,6 +57,10 @@ def multipart(fields: dict, files: Sequence[tuple[str, Path]] = ()) -> tuple[byt
     return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
 
 
+class ClientError(RuntimeError):
+    """Cloudflare отклонил запрос (4xx: фильтр содержимого, плохой вход): повтор не поможет."""
+
+
 def cloudflare_image(prompt: str, width: int, height: int, images: Sequence[Path] = (),
                      opener=urllib.request.urlopen) -> bytes:
     """Картинка от модели Cloudflare; образцы уходят полями input_image_0, input_image_1 и так далее."""
@@ -75,9 +79,12 @@ def cloudflare_image(prompt: str, width: int, height: int, images: Sequence[Path
         except urllib.error.HTTPError as e:
             if e.code == 429:
                 raise QuotaError("норма Cloudflare на сегодня кончилась, она сбрасывается в 03:00 по Москве") from e
-            raise RuntimeError(f"Cloudflare ответил {e.code}: {e.read()[:200].decode('utf-8', 'replace')}") from e
+            detail = f"Cloudflare ответил {e.code}: {e.read()[:200].decode('utf-8', 'replace')}"
+            if 400 <= e.code < 500:
+                raise ClientError(detail) from e
+            raise RuntimeError(detail) from e
 
-    return retry(attempt, no_retry=(QuotaError,))
+    return retry(attempt, no_retry=(QuotaError, ClientError))
 
 
 def fetch_image(prompt: str) -> bytes:

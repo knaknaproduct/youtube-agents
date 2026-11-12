@@ -151,3 +151,9 @@ def test_attribution_includes_cc_by_refs():
 def test_attribution_skips_cc0_refs():
     assert attribution_lines({}, {}, refs=_ref("CC0 1.0")) == []
     assert attribution_lines({}, {}, refs=_ref("Public domain")) == []
+
+
+def test_attribution_cc_by_ref_without_author_falls_back_to_source():
+    refs = _ref("CC BY 4.0")
+    refs["vase"]["attribution"] = ""
+    assert attribution_lines({}, {}, refs=refs) == ["Wikimedia Commons, Wikimedia Commons, CC BY 4.0 (https://c/v)"]

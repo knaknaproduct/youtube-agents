@@ -282,7 +282,7 @@ def render_number(spec: dict, style: dict, sec: float, out: Path) -> Path:
     rise = 20 / HEIGHT
     note = str(spec.get("note") or "")
     source = str(spec.get("source_label") or "")
-    label = str(spec["label"])
+    label = str(spec["label"]).upper()
 
     if kind == "single":
         value = str(spec["value"])

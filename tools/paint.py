@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Callable
 
 from tools.archive_search import load_refs
-from tools.backgrounds import QuotaError, cloudflare_image
+from tools.backgrounds import ClientError, QuotaError, cloudflare_image
 from tools.cast import add_cast, cast_image, load_cast, mark_drawn, mark_pending
 from tools.common import iter_scenes, load_config, load_timeline
 
@@ -21,6 +21,8 @@ STYLE = ("semi-realistic digital illustration, graphic novel style, soft shading
 BAN = "no text, no letters, blank signs"
 CAST_STYLE = "full body standing, single person, front view, plain light grey background"
 JPEG_QUALITY = 92
+# одна модель для обоих движков: смена фоновой модели не должна обесценивать нарисованные кадры
+MODEL = "flux-2-klein-4b"
 
 Engine = Callable[[str, "list[Path]", int, Path, dict], None]
 
@@ -51,10 +53,9 @@ def paint_path(run_dir: Path, scene_id: str) -> Path:
 def build_prompt(painting: dict, cast: dict) -> tuple[str, list[str]]:
     """Полный запрос и ключи образцов (cast:<id>, ref:<name>) по порядку: герои, потом предметы."""
     keys = [f"cast:{c}" for c in painting.get("cast") or []] + [f"ref:{r}" for r in painting.get("refs") or []]
-    lines = [f"image {i} ({cast[c]['name']}): {cast[c]['description']}."
-             for i, c in enumerate(painting.get("cast") or [], 1)]
+    lines = [f"image {i}: {cast[c]['description']}" for i, c in enumerate(painting.get("cast") or [], 1)]
     parts = [STYLE] + lines + [str(painting["prompt"]).strip(), BAN]
-    return " ".join(parts), keys
+    return ". ".join(p.strip().rstrip(".") for p in parts) + ".", keys
 
 
 def scene_seed(scene_id: str) -> int:
@@ -76,7 +77,10 @@ def cloudflare_engine(prompt: str, images: list[Path], seed: int, out: Path, con
     from PIL import Image
 
     w, h = config["paint"]["width"], config["paint"]["height"]
-    raw = cloudflare_image(prompt, w, h, images)  # 3 попытки внутри, норма без повторов
+    try:
+        raw = cloudflare_image(prompt, w, h, images)  # 3 попытки внутри, норма без повторов
+    except ClientError as e:
+        raise PaintFailed(str(e)) from e
     try:
         image = Image.open(io.BytesIO(raw)).convert("RGB")
     except OSError as e:
@@ -146,9 +150,13 @@ def _draw(fn: Engine, prompt: str, images: list[Path], seed: int, target: Path, 
     os.replace(part, target)
 
 
+def _log(msg: str) -> None:
+    print(msg, flush=True)
+
+
 def paint_run(run_dir: Path, engine: str, config: dict, chapter: str | None = None,
               scenes: list[str] | None = None, engines: dict[str, Engine] = ENGINES,
-              log=print, channels_root: Path = Path("channels")) -> dict:
+              log=_log, channels_root: Path = Path("channels")) -> dict:
     run_dir = Path(run_dir)
     if engine not in engines:
         raise RuntimeError(f"неизвестный движок {engine} (есть: {', '.join(engines)})")
@@ -157,7 +165,7 @@ def paint_run(run_dir: Path, engine: str, config: dict, chapter: str | None = No
     channel = tl["channel"]
     cast = load_cast(channel, channels_root)
     refs = load_refs(run_dir)
-    model = config["background_model"]
+    model = MODEL
     chosen = []
     for ch in tl.get("chapters") or []:
         if chapter is not None and str(ch.get("id")) != str(chapter):
@@ -213,9 +221,12 @@ def paint_run(run_dir: Path, engine: str, config: dict, chapter: str | None = No
             action()
         except QuotaError as e:
             raise QuotaLeft(total - done) from e
-        except PaintFailed:
+        except PaintFailed as e:
             done += 1
+            log(f"{label}: не удалось: {e}")
             return False
+        except RuntimeError as e:
+            raise RuntimeError(f"{label}: {e}") from e
         done += 1
         log(f"кадр {done}/{total}, {label}, {round((datetime.datetime.now() - start).total_seconds())} с")
         return True
@@ -224,7 +235,7 @@ def paint_run(run_dir: Path, engine: str, config: dict, chapter: str | None = No
     for cid in need_cast:
         def draw_cast(cid=cid):
             seed = int(hashlib.sha256(cid.encode()).hexdigest()[:8], 16) % 100000
-            prompt = f"{STYLE} {CAST_STYLE} {cast[cid]['description']}. {BAN}"
+            prompt = f"{STYLE}. {CAST_STYLE}. {str(cast[cid]['description']).strip().rstrip('.')}. {BAN}."
             target = cast_image(channel, cid, channels_root)
             target.parent.mkdir(parents=True, exist_ok=True)
             _draw(fn, prompt, [], seed, target, config)
@@ -294,6 +305,9 @@ def main(argv: list[str] | None = None, config: dict | None = None,
         if args.cast_redraw:
             if not args.channel:
                 return fail("для --cast-redraw нужен --channel", 2)
+            run_channel = load_timeline(run_dir)["channel"]
+            if args.channel != run_channel:
+                return fail(f"--channel {args.channel} не совпадает с каналом запуска ({run_channel})", 2)
             mark_pending(args.channel, args.cast_redraw, channels_root)
             jsonl = paint_path(run_dir, "x").parent / "paint.json"
             records = _records(jsonl)

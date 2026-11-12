@@ -418,3 +418,13 @@ def test_unknown_number_kind_is_error(tmp_path):
         render_number({"label": "x"}, style, 2, tmp_path / "n.mp4")
     with pytest.raises(ValueError, match="value"):
         render_number({"kind": "single", "label": "x"}, style, 2, tmp_path / "n.mp4")
+
+
+@needs_ffmpeg
+def test_number_label_is_uppercase(tmp_path, monkeypatch):
+    import tools.graphics as g
+    seen = []
+    real = g.textwrap.fill
+    monkeypatch.setattr(g.textwrap, "fill", lambda t, *a, **k: (seen.append(t), real(t, *a, **k))[1])
+    render_number({"kind": "single", "label": "Средний чек", "value": "1"}, style, 1, tmp_path / "n.mp4")
+    assert "СРЕДНИЙ ЧЕК" in seen

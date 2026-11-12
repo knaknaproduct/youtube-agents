@@ -110,14 +110,20 @@ def write_ref(run_dir: Path, name: str, candidate: dict, path: Path) -> dict:
     run_dir = Path(run_dir)
     refs = load_refs(run_dir)
     rel = os.path.relpath(Path(path).resolve(), run_dir.resolve())
+    from PIL import Image
+    try:
+        with Image.open(path) as im:
+            width, height = im.size
+    except OSError:
+        width, height = candidate["width"], candidate["height"]
     refs[name] = {
         "path": Path(rel).as_posix(),
         "source": candidate["source"],
         "url": candidate["url"],
         "license": candidate["license"],
         "attribution": candidate.get("author") or "",
-        "width": candidate["width"],
-        "height": candidate["height"],
+        "width": width,
+        "height": height,
     }
     target = run_dir / REFS_DIR / "refs.json"
     target.parent.mkdir(parents=True, exist_ok=True)
