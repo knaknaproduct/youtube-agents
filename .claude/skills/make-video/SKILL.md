@@ -1,6 +1,6 @@
 ---
 name: make-video
-description: Полный цикл длинного ролика для YouTube от задачи до final.mp4, обложки и материалов для публикации, с тремя остановками на решение пользователя, а в форматах стикмена и painted-story с четырьмя. Запуск /make-video --channel science|history|business [--format stickman-joke|stickman-mystery|painted-story] [--narrator friend|ironist|storyteller] [--voice движок:имя] [--target-sec N] <задача>. Продолжение с места остановки: /make-video --resume <RUN>.
+description: Полный цикл длинного ролика для YouTube от задачи до final.mp4, обложки и материалов для публикации, с тремя остановками на решение пользователя, а в форматах стикмена и painted-story с четырьмя. Запуск /make-video --channel science|history|business|money [--format stickman-joke|stickman-mystery|painted-story] [--narrator friend|ironist|storyteller] [--voice движок:имя] [--target-sec N] <задача>. Продолжение с места остановки: /make-video --resume <RUN>.
 ---
 
 # /make-video

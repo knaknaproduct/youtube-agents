@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 import tools.doctor as d
+from tools.channels import CHANNELS
 
 from collections import namedtuple
 
@@ -25,7 +26,7 @@ def all_ok(monkeypatch, tmp_path):
     monkeypatch.setenv("CLOUDFLARE_API_TOKEN", SECRET)
     monkeypatch.setattr(d, "FONT_DIR", tmp_path / "fonts")
     (tmp_path / "fonts").mkdir()
-    for channel in ("science", "history", "business"):
+    for channel in CHANNELS:
         folder = tmp_path / "channels" / channel
         folder.mkdir(parents=True)
         (folder / "brand.md").write_text("бренд", "utf-8")

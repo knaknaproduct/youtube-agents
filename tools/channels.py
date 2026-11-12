@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-CHANNELS = ("science", "history", "business")
+CHANNELS = ("science", "history", "business", "money")
 FONT_DIR = Path.home() / "Library" / "Fonts"
 
 

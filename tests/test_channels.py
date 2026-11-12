@@ -17,10 +17,10 @@ def test_load_style_unknown_channel():
 
 
 @pytest.mark.parametrize("channel", CHANNELS)
-def test_three_channels_have_brand_and_style(channel):
+def test_channels_have_brand_and_style(channel):
     assert Path("channels", channel, "brand.md").read_text("utf-8").strip()
     assert load_style(channel)["accent"]
 
 
 def test_channels_look_different():
-    assert len({load_style(c)["accent"] for c in CHANNELS}) == 3
+    assert len({load_style(c)["accent"] for c in CHANNELS}) == len(CHANNELS)
