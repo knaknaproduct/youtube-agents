@@ -55,7 +55,11 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 
 ## 0. Подготовка
 
-1. `python3 -m tools.doctor`, с форматом `python3 -m tools.doctor --format FORMAT`. Есть ❌ — покажи вывод и остановись. Предупреждение ⚠️ (например, нет mflux) не останавливает.
+1. Нет `--format` — сначала спроси формат ролика одним вопросом и посоветуй один под задачу. Варианты:
+   без формата (стоки и архив), `stickman-joke` (стикмен с шутками), `stickman-mystery` (стикмен,
+   загадка и расследование), `painted-story` (рисованная история с героями канала и карточками цифр).
+   Список форматов — ключи `formats` в `config.yaml` и файлы `formats/*.md`. **Жди ответа.** Затем
+   `python3 -m tools.doctor`, с форматом `python3 -m tools.doctor --format FORMAT`. Есть ❌ — покажи вывод и остановись. Предупреждение ⚠️ (например, нет mflux) не останавливает.
 2. Нет канала или задачи — спроси и остановись. Канал только `science`, `history`, `business`.
 3. Придумай слаг и создай `RUN` с папками `assets/clips`, `assets/images`, `assets/graphics/specs`,
    `assets/voice`, `script`, `youtube`.

@@ -154,6 +154,16 @@ def test_skill_knows_painted_story():
         assert word in text
 
 
+def test_skill_asks_format_and_lists_every_format():
+    import yaml
+    text = SKILL.read_text("utf-8")
+    assert "Нет `--format` — сначала спроси формат" in text
+    formats = yaml.safe_load(Path("config.yaml").read_text("utf-8"))["formats"]
+    for name in formats:
+        assert f"`{name}`" in text, name
+        assert Path("formats", f"{name}.md").is_file(), name
+
+
 def test_illustrator_knows_painting():
     text = Path(".claude/agents/illustrator.md").read_text("utf-8")
     for word in ("painting", "--cast-new", "--ref", "number", "--scenes"):
