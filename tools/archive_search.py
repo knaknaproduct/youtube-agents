@@ -84,6 +84,27 @@ def load_refs(run_dir: Path) -> dict[str, dict]:
     return json.loads(path.read_text("utf-8"))
 
 
+REF_MAX_SIDE = 1024  # образцу хватает; полноразмерное фото удлиняет кадр на Mac в разы
+
+
+def _shrink_ref(src: Path, out: Path) -> None:
+    """Образец в JPEG не больше REF_MAX_SIDE по длинной стороне; скачанный файл удаляется."""
+    from PIL import Image, UnidentifiedImageError
+
+    part = out.with_name(out.name + ".part")
+    try:
+        with Image.open(src) as image:
+            image = image.convert("RGB")
+            image.thumbnail((REF_MAX_SIDE, REF_MAX_SIDE), Image.LANCZOS)
+            image.save(part, "JPEG", quality=90)
+    except (UnidentifiedImageError, OSError) as e:
+        part.unlink(missing_ok=True)
+        raise RuntimeError(f"Образец не читается как картинка: {_short(e)}") from None
+    finally:
+        Path(src).unlink(missing_ok=True)
+    os.replace(part, out)
+
+
 def write_ref(run_dir: Path, name: str, candidate: dict, path: Path) -> dict:
     """Записывает образец в refs.json; path хранится относительно RUN."""
     run_dir = Path(run_dir)
@@ -146,8 +167,8 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as e:
             raise RuntimeError(f"Не удалось скачать изображение {args.pick}: {_short(e)}") from None
         if args.ref:
-            final = folder / f"{args.ref}.{ext}"
-            os.replace(path, final)
+            final = folder / f"{args.ref}.jpg"
+            _shrink_ref(path, final)
             write_ref(Path(args.run), args.ref, matches[0], final)
             print(final)
             return 0

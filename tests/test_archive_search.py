@@ -87,7 +87,8 @@ def _fake_ref_env(monkeypatch):
         dest_dir = Path(dest_dir)
         dest_dir.mkdir(parents=True, exist_ok=True)
         p = dest_dir / f"wikimedia_commons_{cand['id']}.{ext}"
-        p.write_bytes(b"img")
+        from PIL import Image
+        Image.new("RGB", (3000, 1500), "white").save(p, "PNG")
         return p
 
     monkeypatch.setattr(mod, "download", fake_download)
@@ -97,7 +98,10 @@ def _fake_ref_env(monkeypatch):
 def test_pick_ref_downloads_into_refs_and_records_license(tmp_path, monkeypatch):
     mod = _fake_ref_env(monkeypatch)
     assert mod.main(["ваза", "--run", str(tmp_path), "--pick", "7", "--ref", "vase"]) == 0
-    assert (tmp_path / "assets" / "refs" / "vase.jpg").read_bytes() == b"img"
+    from PIL import Image
+    with Image.open(tmp_path / "assets" / "refs" / "vase.jpg") as im:
+        assert (im.format, im.size) == ("JPEG", (1024, 512))
+    assert sorted(p.name for p in (tmp_path / "assets" / "refs").iterdir()) == ["refs.json", "vase.jpg"]
     rec = mod.load_refs(tmp_path)["vase"]
     assert rec == {"path": "assets/refs/vase.jpg", "source": "Wikimedia Commons", "url": CC_BY["url"],
                    "license": "CC BY 4.0", "attribution": "Иван", "width": 2000, "height": 1200}
