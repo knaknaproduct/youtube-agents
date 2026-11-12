@@ -19,7 +19,8 @@ class Fake:
         self.fail = fail or {}
 
     def __call__(self, prompt, images, seed, out, config):
-        self.calls.append({"prompt": prompt, "images": list(images), "seed": seed})
+        self.calls.append({"prompt": prompt, "images": list(images), "seed": seed,
+                           "size": (config["paint"]["width"], config["paint"]["height"])})
         n = len(self.calls)
         if n in self.fail:
             raise self.fail[n]
@@ -109,6 +110,23 @@ def test_pending_cast_drawn_before_its_scenes_and_marked(tmp_path):
     rec = yaml.safe_load((root / "history" / "cast" / "cast.yaml").read_text("utf-8"))
     assert "pending" not in rec["zhenya"] and rec["zhenya"]["engine"] == "fake"
     assert rec["boss"]["pending"] is True
+
+
+def test_cast_drawn_larger_with_face_detail_scenes_at_frame_size(tmp_path, monkeypatch):
+    """Образец героя рисуется в cast_scale раз крупнее, кадры — в обычном размере."""
+    monkeypatch.setitem(CFG["paint"], "cast_scale", 1.5)
+    run, root = make(tmp_path, cast_ids=("zhenya",), pending=True)
+    fake = Fake()
+    go(run, root, fake)
+    assert fake.calls[0]["size"] == paint.cast_size(CFG["paint"]) == (96, 48)
+    assert fake.calls[1]["size"] == (64, 36)
+    assert Image.open(root / "history" / "cast" / "zhenya.jpg").size == (64, 36)
+    assert all("detailed expressive face" in c["prompt"] for c in fake.calls)
+
+
+def test_cast_scale_rounds_to_multiple_of_16():
+    assert paint.cast_size({"width": 1024, "height": 576, "cast_scale": 1.5}) == (1536, 864)
+    assert paint.cast_size({"width": 1000, "height": 570}) == (1008, 576)
 
 
 def test_pending_cast_of_unselected_scene_is_not_drawn(tmp_path):

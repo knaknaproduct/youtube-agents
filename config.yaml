@@ -37,7 +37,7 @@ drawing_font_file: Neucha-Regular.ttf
 background_model: "@cf/black-forest-labs/flux-2-klein-4b"
 background_width: 1344
 background_height: 768
-paint: {width: 1024, height: 576, mflux_bin: .venv-mflux/bin, local_model: Runpod/FLUX.2-klein-4B-mflux-4bit, steps: 4}
+paint: {width: 1024, height: 576, cast_scale: 1.5, mflux_bin: .venv-mflux/bin, local_model: Runpod/FLUX.2-klein-4B-mflux-4bit, steps: 4}
 formats:
   stickman-joke: &stickman
     max_scene_sec: 8

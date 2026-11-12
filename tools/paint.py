@@ -18,6 +18,8 @@ from tools.common import iter_scenes, load_config, load_timeline
 
 STYLE = ("semi-realistic digital illustration, graphic novel style, soft shading, warm natural light, "
          "muted palette, detailed background, cinematic composition")
+# проба 12.11: без этого лица выходят упрощёнными, с ним видны глаза, брови, губы
+FACE = "detailed expressive faces, clearly drawn eyes with irises and highlights, defined eyebrows, nose and lips"
 BAN = "no text, no letters, blank signs"
 CAST_STYLE = "full body standing, single person, front view, plain light grey background"
 JPEG_QUALITY = 92
@@ -54,7 +56,7 @@ def build_prompt(painting: dict, cast: dict) -> tuple[str, list[str]]:
     """Полный запрос и ключи образцов (cast:<id>, ref:<name>) по порядку: герои, потом предметы."""
     keys = [f"cast:{c}" for c in painting.get("cast") or []] + [f"ref:{r}" for r in painting.get("refs") or []]
     lines = [f"image {i}: {cast[c]['description']}" for i, c in enumerate(painting.get("cast") or [], 1)]
-    parts = [STYLE] + lines + [str(painting["prompt"]).strip(), BAN]
+    parts = [STYLE, FACE] + lines + [str(painting["prompt"]).strip(), BAN]
     return ". ".join(p.strip().rstrip(".") for p in parts) + ".", keys
 
 
@@ -71,6 +73,28 @@ def paint_digest(prompt: str, image_paths: list[Path], seed: int, model: str) ->
     for p in image_paths:
         h.update(hashlib.sha256(Path(p).read_bytes()).digest())
     return h.hexdigest()
+
+
+def cast_size(paint_cfg: dict) -> tuple[int, int]:
+    """Размер образца героя: кадр × cast_scale, кратно 16 (так требует модель).
+    Крупнее кадра, чтобы лицо получило больше точек: проба 12.11, 1536×864 против 1024×576."""
+    scale = float(paint_cfg.get("cast_scale", 1))
+    return tuple(int(v * scale / 16 + 0.5) * 16 for v in (paint_cfg["width"], paint_cfg["height"]))
+
+
+def _fit_frame(path: Path, paint_cfg: dict) -> None:
+    """Образец героя в размер кадра: детали лица остаются, а кадр с 4 образцами не съедает всю память
+    (проба 12.11: 4 образца 1536×864 — 8,6 ГБ и 15 минут на M1 8 ГБ)."""
+    from PIL import Image
+
+    size = (paint_cfg["width"], paint_cfg["height"])
+    with Image.open(path) as image:
+        if image.size == size:
+            return
+        small = image.convert("RGB").resize(size, Image.LANCZOS)
+    part = path.with_name(path.stem + ".part.jpg")
+    small.save(part, "JPEG", quality=JPEG_QUALITY)
+    part.replace(path)
 
 
 def cloudflare_engine(prompt: str, images: list[Path], seed: int, out: Path, config: dict) -> None:
@@ -235,10 +259,12 @@ def paint_run(run_dir: Path, engine: str, config: dict, chapter: str | None = No
     for cid in need_cast:
         def draw_cast(cid=cid):
             seed = int(hashlib.sha256(cid.encode()).hexdigest()[:8], 16) % 100000
-            prompt = f"{STYLE}. {CAST_STYLE}. {str(cast[cid]['description']).strip().rstrip('.')}. {BAN}."
+            prompt = f"{STYLE}. {FACE}. {CAST_STYLE}. {str(cast[cid]['description']).strip().rstrip('.')}. {BAN}."
             target = cast_image(channel, cid, channels_root)
             target.parent.mkdir(parents=True, exist_ok=True)
-            _draw(fn, prompt, [], seed, target, config)
+            w, h = cast_size(config["paint"])
+            _draw(fn, prompt, [], seed, target, {**config, "paint": {**config["paint"], "width": w, "height": h}})
+            _fit_frame(target, config["paint"])
             mark_drawn(channel, cid, engine, seed, channels_root)
         if not run_one(cid, draw_cast):
             broken.add(cid)
