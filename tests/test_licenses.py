@@ -133,3 +133,21 @@ def test_attribution_skips_public_domain_and_cc0_archive():
         return {"id": str(i), "visual": {"type": "archive", "attribution": f"Автор {i}", "source": "wikimedia", "license": lic, "url": f"https://x/{i}"}}
     tl = {"music": [], "chapters": [{"id": 1, "scenes": [scene(1, "Public domain"), scene(2, "CC0"), scene(3, "CC BY 4.0")]}]}
     assert attribution_lines(tl, {}) == ["Автор 3, wikimedia, CC BY 4.0 (https://x/3)"]
+
+
+def _ref(license_name):
+    return {"vase": {"path": "assets/refs/vase.jpg", "source": "Wikimedia Commons", "url": "https://c/v",
+                     "license": license_name, "attribution": "Иван", "width": 1, "height": 1}}
+
+
+def test_attribution_includes_cc_by_refs():
+    line = "Иван, Wikimedia Commons, CC BY 4.0 (https://c/v)"
+    assert attribution_lines({}, {}, refs=_ref("CC BY 4.0")) == [line]
+    tl = {"chapters": [{"scenes": [{"visual": {"type": "archive", "attribution": "Иван", "source": "Wikimedia Commons",
+                                                "license": "CC BY 4.0", "url": "https://c/v"}}]}]}
+    assert attribution_lines(tl, {}, refs=_ref("CC BY 4.0")) == [line]
+
+
+def test_attribution_skips_cc0_refs():
+    assert attribution_lines({}, {}, refs=_ref("CC0 1.0")) == []
+    assert attribution_lines({}, {}, refs=_ref("Public domain")) == []

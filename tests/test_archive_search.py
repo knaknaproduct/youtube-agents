@@ -71,3 +71,53 @@ def test_write_image_fills_visual(tmp_path):
     v = json.loads((tmp_path / "timeline.json").read_text("utf-8"))["chapters"][0]["scenes"][0]["visual"]
     assert v["type"] == "archive" and v["query"] == "moon" and v["path"] == "assets/images/a.jpg"
     assert v["license"] == "Public domain" and v["attribution"] == "NASA" and v["width"] == 3000
+
+
+CC_BY = {"id": "7", "type": "archive", "title": "File:Vase.jpg", "url": "https://commons.wikimedia.org/wiki/File:Vase.jpg",
+         "preview": "https://x/v.jpg", "source": "Wikimedia Commons", "license": "CC BY 4.0",
+         "width": 2000, "height": 1200, "download_url": "https://upload.wikimedia.org/v.jpg", "author": "Иван"}
+
+
+def _fake_ref_env(monkeypatch):
+    import tools.archive_search as mod
+
+    monkeypatch.setattr(mod, "search", lambda q, n, **kw: [CC_BY])
+
+    def fake_download(cand, dest_dir, ext="jpg", **kw):
+        dest_dir = Path(dest_dir)
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        p = dest_dir / f"wikimedia_commons_{cand['id']}.{ext}"
+        p.write_bytes(b"img")
+        return p
+
+    monkeypatch.setattr(mod, "download", fake_download)
+    return mod
+
+
+def test_pick_ref_downloads_into_refs_and_records_license(tmp_path, monkeypatch):
+    mod = _fake_ref_env(monkeypatch)
+    assert mod.main(["ваза", "--run", str(tmp_path), "--pick", "7", "--ref", "vase"]) == 0
+    assert (tmp_path / "assets" / "refs" / "vase.jpg").read_bytes() == b"img"
+    rec = mod.load_refs(tmp_path)["vase"]
+    assert rec == {"path": "assets/refs/vase.jpg", "source": "Wikimedia Commons", "url": CC_BY["url"],
+                   "license": "CC BY 4.0", "attribution": "Иван", "width": 2000, "height": 1200}
+    assert not list((tmp_path / "assets" / "refs").glob("*.part"))
+
+
+def test_load_refs_empty_without_file(tmp_path):
+    from tools.archive_search import load_refs
+    assert load_refs(tmp_path) == {}
+
+
+def test_ref_and_scene_together_is_error(tmp_path, monkeypatch):
+    mod = _fake_ref_env(monkeypatch)
+    with pytest.raises(SystemExit) as e:
+        mod.main(["ваза", "--run", str(tmp_path), "--pick", "7", "--ref", "vase", "--scene", "1-1"])
+    assert e.value.code == 2
+
+
+def test_ref_name_must_be_simple(tmp_path, monkeypatch):
+    mod = _fake_ref_env(monkeypatch)
+    with pytest.raises(SystemExit) as e:
+        mod.main(["ваза", "--run", str(tmp_path), "--pick", "7", "--ref", "../Vase"])
+    assert e.value.code == 2

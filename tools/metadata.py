@@ -5,6 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from tools.archive_search import load_refs
 from tools.common import load_timeline, write_status
 from tools.licenses import attribution_lines, parse_licenses
 from tools.probe import clip_duration
@@ -57,7 +58,7 @@ def write_metadata_inputs(run_dir: Path, licenses_path: Path = DEFAULT_LICENSES)
     (folder / "chapters.txt").write_text(
         "".join(f"{format_mark(sec)} {title}\n" for sec, title in marks), "utf-8")
     records = parse_licenses(Path(licenses_path)) if Path(licenses_path).exists() else {}
-    (run_dir / "attribution.txt").write_text("\n".join(attribution_lines(tl, records)), "utf-8")
+    (run_dir / "attribution.txt").write_text("\n".join(attribution_lines(tl, records, load_refs(run_dir))), "utf-8")
     write_status(run_dir, "metadata", "done")
 
 

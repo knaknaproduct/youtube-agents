@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 import re
 import sys
 import urllib.parse
@@ -20,6 +21,8 @@ IMAGE_TYPES = ("image/jpeg", "image/png")
 ALLOWED_LICENSE = re.compile(r"^(public domain|pd\b|cc0|cc by \d)", re.I)
 BLOCKED_LICENSE = re.compile(r"\b(sa|nc|nd)\b", re.I)
 TAG = re.compile(r"<[^>]+>")
+REFS_DIR = "assets/refs"
+REF_NAME = re.compile(r"^[a-z0-9_]+$")
 
 
 def _allowed(license_name: str) -> bool:
@@ -73,6 +76,36 @@ def search(query: str, limit: int, fetch: Callable[[str], bytes] = default_fetch
     return parse_commons(data)[:limit]
 
 
+def load_refs(run_dir: Path) -> dict[str, dict]:
+    """Образцы предметов запуска из assets/refs/refs.json; без файла пусто."""
+    path = Path(run_dir) / REFS_DIR / "refs.json"
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text("utf-8"))
+
+
+def write_ref(run_dir: Path, name: str, candidate: dict, path: Path) -> dict:
+    """Записывает образец в refs.json; path хранится относительно RUN."""
+    run_dir = Path(run_dir)
+    refs = load_refs(run_dir)
+    rel = os.path.relpath(Path(path).resolve(), run_dir.resolve())
+    refs[name] = {
+        "path": Path(rel).as_posix(),
+        "source": candidate["source"],
+        "url": candidate["url"],
+        "license": candidate["license"],
+        "attribution": candidate.get("author") or "",
+        "width": candidate["width"],
+        "height": candidate["height"],
+    }
+    target = run_dir / REFS_DIR / "refs.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part = target.with_name("refs.json.part")
+    part.write_text(json.dumps(refs, ensure_ascii=False, indent=2), "utf-8")
+    os.replace(part, target)
+    return refs[name]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Поиск изображений на Wikimedia Commons")
     ap.add_argument("query")
@@ -80,12 +113,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pick", metavar="ID", help="скачать изображение и записать в сцену")
     ap.add_argument("--run", metavar="RUN", help="скрыть уже использованные изображения")
     ap.add_argument("--scene", metavar="ID", help="id сцены, например 1-2")
+    ap.add_argument("--ref", metavar="NAME", help="сохранить как образец предмета для рисованных кадров")
     args = ap.parse_args(argv)
-    if args.pick and not (args.run and args.scene):
+    if args.ref:
+        if args.scene:
+            ap.error("--ref и --scene несовместимы: образец не привязан к сцене")
+        if not (args.pick and args.run):
+            ap.error("--ref работает только вместе с --run и --pick")
+        if not REF_NAME.match(args.ref):
+            ap.error("--ref: имя из латиницы a-z, цифр и _")
+    elif args.pick and not (args.run and args.scene):
         ap.error("--pick работает только вместе с --run и --scene")
     try:
         used: set[str] = set()
-        if args.run:
+        if args.run and not args.ref:
             tl = load_timeline(Path(args.run))
             used = used_urls(tl)
             if args.pick:
@@ -99,10 +140,17 @@ def main(argv: list[str] | None = None) -> int:
             ids = ", ".join(c["id"] for c in cands)
             raise RuntimeError(f"Изображение {args.pick} не найдено в выдаче (есть: {ids}).")
         ext = PurePosixPath(matches[0]["download_url"]).suffix.lstrip(".").lower()
+        folder = Path(args.run) / (REFS_DIR if args.ref else "assets/images")
         try:
-            path = download(matches[0], Path(args.run) / "assets" / "images", ext=ext)
+            path = download(matches[0], folder, ext=ext)
         except OSError as e:
             raise RuntimeError(f"Не удалось скачать изображение {args.pick}: {_short(e)}") from None
+        if args.ref:
+            final = folder / f"{args.ref}.{ext}"
+            os.replace(path, final)
+            write_ref(Path(args.run), args.ref, matches[0], final)
+            print(final)
+            return 0
         write_image(Path(args.run), args.scene, matches[0], path)
         print(path)
     except RuntimeError as e:

@@ -77,7 +77,7 @@ def _no_credit_needed(license_name: str) -> bool:
     return "public domain" in name or "cc0" in name
 
 
-def attribution_lines(tl: dict, records: dict) -> list[str]:
+def attribution_lines(tl: dict, records: dict, refs: dict | None = None) -> list[str]:
     """Строки для описания. Авторы стока не нужны: лицензия Pixabay этого не требует,
     а сотня строк не поместится в описание YouTube."""
     lines = []
@@ -89,4 +89,7 @@ def attribution_lines(tl: dict, records: dict) -> list[str]:
         v = sc.get("visual") or {}
         if v.get("type") == "archive" and v.get("attribution") and not _no_credit_needed(v.get("license", "")):
             lines.append(f"{v['attribution']}, {v['source']}, {v['license']} ({v['url']})")
+    for ref in (refs or {}).values():
+        if ref.get("attribution") and not _no_credit_needed(ref.get("license", "")):
+            lines.append(f"{ref['attribution']}, {ref['source']}, {ref['license']} ({ref['url']})")
     return list(dict.fromkeys(lines))
