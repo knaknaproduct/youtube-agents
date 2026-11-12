@@ -210,7 +210,7 @@ def test_main_exit_codes(monkeypatch, capsys, tmp_path):
         raise QuotaLeft(3)
     monkeypatch.setattr(paint, "paint_run", quota)
     assert paint.main(base, config=CFG) == 3
-    assert "осталось 3 кадров" in capsys.readouterr().err
+    assert "осталось 3 кадра" in capsys.readouterr().err
     monkeypatch.undo()
     monkeypatch.delenv("CLOUDFLARE_ACCOUNT_ID", raising=False)
     monkeypatch.delenv("CLOUDFLARE_API_TOKEN", raising=False)
@@ -241,3 +241,9 @@ def test_cast_redraw_marks_scenes_for_repaint(tmp_path, monkeypatch):
     # герой + сцена 1-1; сцена 1-2 без него остаётся
     assert len(fake.calls) == n + 2
     assert "pending" not in yaml.safe_load((root / "history" / "cast" / "cast.yaml").read_text("utf-8"))["zhenya"]
+
+
+def test_left_text_plural():
+    from tools.paint import left_text
+    assert [left_text(n) for n in (1, 3, 5, 11, 22)] == [
+        "осталось 1 кадр", "осталось 3 кадра", "осталось 5 кадров", "осталось 11 кадров", "осталось 22 кадра"]

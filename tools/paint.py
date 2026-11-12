@@ -25,11 +25,17 @@ JPEG_QUALITY = 92
 Engine = Callable[[str, "list[Path]", int, Path, dict], None]
 
 
+def left_text(n: int) -> str:
+    """«осталось 3 кадра», «осталось 5 кадров»."""
+    word = "кадр" if n % 10 == 1 and n % 100 != 11 else "кадра" if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else "кадров"
+    return f"осталось {n} {word}"
+
+
 class QuotaLeft(RuntimeError):
     """Норма Cloudflare кончилась; `left` кадров осталось нарисовать."""
 
     def __init__(self, left: int):
-        super().__init__(f"осталось {left} кадров")
+        super().__init__(left_text(left))
         self.left = left
 
 
@@ -297,7 +303,7 @@ def main(argv: list[str] | None = None, config: dict | None = None,
         report = paint_run(run_dir, args.engine, cfg, chapter=args.chapter, scenes=args.scenes,
                            channels_root=channels_root)
     except QuotaLeft as e:
-        return fail(f"осталось {e.left} кадров", 3)
+        return fail(left_text(e.left), 3)
     except (RuntimeError, ValueError, OSError) as e:
         return fail(str(e), 2)
     if report["failed"]:
