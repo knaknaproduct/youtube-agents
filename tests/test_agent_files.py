@@ -146,3 +146,20 @@ def test_docs_know_copywriter():
 def test_painted_story_format_rules():
     text = Path("formats/painted-story.md").read_text("utf-8")
     assert all(w in text for w in ("собирательн", "до 20 слов", "number", "sources.md", "кредит"))
+
+
+def test_skill_knows_painted_story():
+    text = SKILL.read_text("utf-8")
+    for word in ("painted-story", "tools.paint", "--engine", "--cast"):
+        assert word in text
+
+
+def test_illustrator_knows_painting():
+    text = Path(".claude/agents/illustrator.md").read_text("utf-8")
+    for word in ("painting", "--cast-new", "--ref", "number", "--scenes"):
+        assert word in text
+
+
+def test_metadata_writer_mentions_composite_heroes():
+    text = Path(".claude/agents/metadata-writer.md").read_text("utf-8")
+    assert "painted-story" in text and "собирательные" in text

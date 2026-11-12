@@ -10,7 +10,7 @@ H.264/AAC) и материалы для ручной публикации. Тр�
 
 ## Команды
 
-- `/make-video --channel <канал> [--format stickman-joke|stickman-mystery] [--narrator friend|ironist|storyteller] [--target-sec N] <задача>` — полный цикл (`.claude/skills/make-video/`).
+- `/make-video --channel <канал> [--format stickman-joke|stickman-mystery|painted-story] [--narrator friend|ironist|storyteller] [--target-sec N] <задача>` — полный цикл (`.claude/skills/make-video/`).
 - `/make-video --resume "RUN"` — продолжить с места остановки по `status.json`, лучше в новом разговоре.
 - `python3 -m tools.doctor` — проверка установки.
 - `python3 -m tools.validate --run "RUN" --stage topics|script|visuals|tts|render [--final]`
@@ -19,6 +19,7 @@ H.264/AAC) и материалы для ручной публикации. Тр�
 - `python3 -m tools.graphics --run "RUN"` — заставки и графика; с `--set` назначает сцене кадр, с `--set-drawings N` все рисунки главы.
 - `python3 -m tools.geo --download` — данные для карт.
 - `python3 -m tools.backgrounds --name N --prompt "..."` — заказать богатый фон.
+- `python3 -m tools.paint --run "RUN" --engine cloudflare|local [--chapter N | --scenes 2-3,2-7]` — рисованные кадры формата `painted-story`; `--channel C --cast-new ID --name ... --role hero|host --description "..."` — новый герой канала, `--cast-redraw ID --run "RUN"` — перерисовать героя. Коды: 3 кончилась норма Cloudflare, 4 часть кадров не удалась на Mac.
 - `python3 -m tools.drawing --run "RUN" --sheets [--chapter N | --scenes 2-3,2-7]` — листы кадров для просмотра.
 - `python3 -m tools.produce --run "RUN" --title "..."` — озвучка, сборка, проверки и обложка одной командой.
 - `python3 -m tools.tts --run "RUN"`, `python3 -m tools.render --run "RUN"` — те же шаги по отдельности.
@@ -30,7 +31,7 @@ H.264/AAC) и материалы для ручной публикации. Тр�
 ## Структура
 
 ```
-channels/<канал>/  brand.md, style.yaml
+channels/<канал>/  brand.md, style.yaml, cast/ (герои: cast.yaml и <id>.jpg)
 formats/           правила текста форматов, настройки в config.yaml
 narrators/         характеры рассказчика: friend, ironist, storyteller
 .claude/agents/    topic-scout, outline-writer, scriptwriter, copywriter, fact-checker,
@@ -40,7 +41,7 @@ assets/geo/        контуры стран Natural Earth
 assets/drawing/    фоны, предметы, backgrounds.yaml, LICENSES.md
 runs/<канал>/<ГГГГ-ММ-ДД>-<слаг>/
   narrator.md topics.json outline.md research.md script/<NN>.json script.md sources.md timeline.json
-  assets/{clips,images,graphics,voice}/ chapters/<NN>.{mp4,wav,hash}
+  assets/{clips,images,images/paint,refs,graphics,voice}/ chapters/<NN>.{mp4,wav,hash}
   final.mp4 cover.jpg subtitles.srt youtube/{chapters.txt,metadata.md}
   attribution.txt qa.md status.json
 ```

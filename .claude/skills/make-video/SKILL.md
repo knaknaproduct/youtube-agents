@@ -1,6 +1,6 @@
 ---
 name: make-video
-description: Полный цикл длинного ролика для YouTube от задачи до final.mp4, обложки и материалов для публикации, с тремя остановками на решение пользователя, а в формате стикмена с четырьмя. Запуск /make-video --channel science|history|business [--format stickman-joke|stickman-mystery] [--narrator friend|ironist|storyteller] [--voice движок:имя] [--target-sec N] <задача>. Продолжение с места остановки: /make-video --resume <RUN>.
+description: Полный цикл длинного ролика для YouTube от задачи до final.mp4, обложки и материалов для публикации, с тремя остановками на решение пользователя, а в форматах стикмена и painted-story с четырьмя. Запуск /make-video --channel science|history|business [--format stickman-joke|stickman-mystery|painted-story] [--narrator friend|ironist|storyteller] [--voice движок:имя] [--target-sec N] <задача>. Продолжение с места остановки: /make-video --resume <RUN>.
 ---
 
 # /make-video
@@ -125,6 +125,33 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 5. Сам просмотри все листы по «Планке качества» из `.claude/agents/illustrator.md`. Брак верни
    illustrator списком сцен, затем шаги 2–3 и `python3 -m tools.drawing --run "RUN" --sheets --scenes <сцены>`:
    открывай только этот лист исправлений, а не все листы заново.
+
+**Формат `painted-story` (кадры с `painting`).** Шаги 1–5 выше заменяются так:
+
+1. **Проход 1.** Вызови **illustrator** отдельно для каждой главы, по порядку: `RUN`, `FORMAT`, номер главы,
+   проход «описания». Он пишет описания кадров и заводит новых героев, но не рисует.
+2. `python3 -m tools.validate --run "RUN" --stage visuals`. Ошибки — illustrator только для этих сцен.
+3. **Спроси пользователя, чем рисовать:** `cloudflare` (бесплатная норма, быстро, сбрасывается в 03:00 по
+   Москве) или `local` (на Mac, без лимита, около двух минут на кадр). **Жди ответа.**
+4. `python3 -m tools.paint --run "RUN" --engine ENGINE` **в фоне** (на Mac это часы). Сначала он рисует
+   образцы новых героев, потом кадры; прерванный запуск продолжается с места. Код выхода:
+   - **0**: всё нарисовано, дальше.
+   - **2**: ошибка настройки или сети (нет ключа, нет mflux или модели). Покажи вывод как есть, статус
+     `visuals failed "<пояснение>"`, остановись.
+   - **3**: кончилась норма Cloudflare, команда печатает «осталось N кадров». **Всегда спрашивай
+     пользователя:** ждать сброса в 03:00 по Москве (потом повторить ту же команду) или дорисовать сейчас
+     на Mac (`--engine local`). Сам движок не переключай. Уже нарисованное не переделывается.
+   - **4**: часть кадров не удалась на Mac, команда печатает список сцен. Покажи его и предложи повторить
+     только их: `python3 -m tools.paint --run "RUN" --engine local --scenes <сцены>`.
+5. `python3 -m tools.graphics --run "RUN"`, затем `python3 -m tools.drawing --run "RUN" --sheets`.
+6. **Проход 2.** Вызови **illustrator** по главам: проход «проверка», движок из шага 3. Он смотрит листы
+   по «Планке качества» и перерисовывает 1–3 сцены через `--scenes`; больше брака вернёт списком, тогда
+   перерисуй их сам тем же `tools.paint` и повтори шаги 5–6 для этих сцен.
+7. Лист новых героев канала: `python3 -m tools.drawing --run "RUN" --cast CHANNEL` (файл
+   `RUN/assets/graphics/sheets/cast_CHANNEL.jpg`). Покажи его на СТОПе 4 вместе с листами кадров.
+
+На СТОПе 4 правка героя это `python3 -m tools.paint --channel CHANNEL --cast-redraw ID --run "RUN" --engine ENGINE`:
+перерисуются все кадры запуска с этим героем. Правка одного кадра это illustrator и `--scenes`.
 
 **СТОП 4: утверждение кадров.** Статус `visuals waiting_human "утверждение кадров"`. Покажи листы
 `sheet_*.jpg` из `RUN/assets/graphics/sheets/`. **Жди «ок» или номера сцен с правками.** Правки — illustrator для этих
