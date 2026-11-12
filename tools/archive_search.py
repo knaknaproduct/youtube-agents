@@ -139,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
         if not matches:
             ids = ", ".join(c["id"] for c in cands)
             raise RuntimeError(f"Изображение {args.pick} не найдено в выдаче (есть: {ids}).")
-        ext = PurePosixPath(matches[0]["download_url"]).suffix.lstrip(".").lower()
+        ext = PurePosixPath(urllib.parse.urlsplit(matches[0]["download_url"]).path).suffix.lstrip(".").lower()
         folder = Path(args.run) / (REFS_DIR if args.ref else "assets/images")
         try:
             path = download(matches[0], folder, ext=ext)

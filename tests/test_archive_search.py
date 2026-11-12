@@ -121,3 +121,12 @@ def test_ref_name_must_be_simple(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as e:
         mod.main(["ваза", "--run", str(tmp_path), "--pick", "7", "--ref", "../Vase"])
     assert e.value.code == 2
+
+
+def test_pick_ref_ignores_query_in_download_url(tmp_path, monkeypatch):
+    """Wikimedia дописывает ?utm_...: расширение берём из пути ссылки."""
+    mod = _fake_ref_env(monkeypatch)
+    cand = dict(CC_BY, download_url="https://upload.wikimedia.org/v.jpg?utm_source=commons.wikimedia.org&utm_content=original")
+    monkeypatch.setattr(mod, "search", lambda q, n, **kw: [cand])
+    assert mod.main(["ваза", "--run", str(tmp_path), "--pick", "7", "--ref", "vase"]) == 0
+    assert mod.load_refs(tmp_path)["vase"]["path"] == "assets/refs/vase.jpg"
