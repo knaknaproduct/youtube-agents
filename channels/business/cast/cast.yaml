@@ -1,3 +1,28 @@
+anya:
+  created: '2026-11-12'
+  description: a woman about 28, dark brown bob haircut, beige trench coat over a
+    white blouse, dark trousers, black ankle boots, office worker
+  engine: local
+  name: Аня
+  role: hero
+  seed: 12007
+kostya:
+  created: '2026-11-12'
+  description: a young man about 22, messy light-brown hair, red-and-navy windbreaker
+    jacket, grey cap worn backwards, black joggers, chunky sneakers, courier backpack
+  engine: local
+  name: Костя
+  role: hero
+  seed: 31267
+valentina:
+  created: '2026-11-12'
+  description: a woman about 65, short grey curly hair, glasses, knitted burgundy
+    cardigan over a floral blouse, long dark skirt, comfortable shoes, holding a brown
+    handbag
+  engine: local
+  name: Валентина Петровна
+  role: hero
+  seed: 13392
 zhenya:
   created: '2026-11-12'
   description: a man in his early 30s, short dark hair, light stubble, grey hoodie,
