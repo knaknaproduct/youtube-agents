@@ -10,6 +10,7 @@ voices_tool: "../Голоса для ИИ"   # движки piper, silero, eleve
 voices:
   ru: ru-RU-DmitryNeural
   business: it-IT-GiuseppeMultilingualNeural  # выбран пользователем 2026-11-09
+  history: it-IT-GiuseppeMultilingualNeural  # выбран пользователем 2026-11-11, Дмитрий сбоил
 render:
   width: 1920
   height: 1080

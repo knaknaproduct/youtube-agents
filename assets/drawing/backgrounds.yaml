@@ -149,6 +149,18 @@ market_street:
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: detailed medieval market street with timber-framed houses, cobblestones,
     market stalls, barrels, distant castle on a hill, sunny blue sky with clouds
+mission_classroom:
+  date: '2026-11-11'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: simple 1960s African mission school classroom interior, empty wooden desks
+    in rows, blank unlabeled blackboard, tall windows with sunlight, whitewashed walls,
+    no people, blank signs
+mission_schoolyard:
+  date: '2026-11-11'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: 1960s African mission school yard, low whitewashed brick school building
+    with closed wooden door, red earth ground, trees, Lake Victoria shore hills in
+    the distance, no people, blank signs
 model_kitchen:
   date: '2026-11-09'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
@@ -214,6 +226,30 @@ stage_hall:
   model: '@cf/black-forest-labs/flux-2-klein-4b'
   prompt: small rock concert hall, stage with huge speakers and spotlights, rows of
     seats mostly empty
+stone_bridge:
+  date: '2026-11-11'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: wide old medieval stone arch bridge crossing a river, grassy banks, simple
+    half-timbered village far away, overcast daylight, blank signs, no people
+strasbourg_alley:
+  date: '2026-11-11'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: narrow early 16th century German medieval alley, half-timbered houses leaning
+    together, cobblestones, plain wooden doors, windows without glass with wooden
+    shutters, tall gothic cathedral spire of red sandstone rising far at the end,
+    morning light, blank signs
+strasbourg_panorama:
+  date: '2026-11-11'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: view from a green hill over a medieval city on a river plain, red sandstone
+    gothic cathedral with a single tall spire, half-timbered roofs, city walls, Vosges
+    mountains in the distance, sunny sky
+strasbourg_square:
+  date: '2026-11-11'
+  model: '@cf/black-forest-labs/flux-2-klein-4b'
+  prompt: wide empty cobblestone square of a medieval German city in front of a huge
+    red sandstone gothic cathedral with one tall spire, half-timbered houses around,
+    open sky, daylight, blank signs
 supermarket:
   date: '2026-11-09'
   model: '@cf/black-forest-labs/flux-2-klein-4b'
