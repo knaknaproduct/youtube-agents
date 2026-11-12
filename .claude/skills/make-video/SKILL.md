@@ -55,7 +55,7 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 
 ## 0. Подготовка
 
-1. `python3 -m tools.doctor`, с форматом `python3 -m tools.doctor --format FORMAT`. Есть ❌ — покажи вывод и остановись.
+1. `python3 -m tools.doctor`, с форматом `python3 -m tools.doctor --format FORMAT`. Есть ❌ — покажи вывод и остановись. Предупреждение ⚠️ (например, нет mflux) не останавливает.
 2. Нет канала или задачи — спроси и остановись. Канал только `science`, `history`, `business`.
 3. Придумай слаг и создай `RUN` с папками `assets/clips`, `assets/images`, `assets/graphics/specs`,
    `assets/voice`, `script`, `youtube`.
@@ -132,11 +132,12 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
    проход «описания». Он пишет описания кадров и заводит новых героев, но не рисует.
 2. `python3 -m tools.validate --run "RUN" --stage visuals`. Ошибки — illustrator только для этих сцен.
 3. **Спроси пользователя, чем рисовать:** `cloudflare` (бесплатная норма, быстро, сбрасывается в 03:00 по
-   Москве) или `local` (на Mac, без лимита, около двух минут на кадр). **Жди ответа.**
+   Москве) или `local` (на Mac, без лимита, от пяти минут на кадр). Если `doctor` показал ⚠️ про mflux,
+   предложи только `cloudflare`. **Жди ответа.**
 4. `python3 -m tools.paint --run "RUN" --engine ENGINE` **в фоне** (на Mac это часы). Сначала он рисует
    образцы новых героев, потом кадры; прерванный запуск продолжается с места. Код выхода:
    - **0**: всё нарисовано, дальше.
-   - **2**: ошибка настройки или сети (нет ключа, нет mflux или модели). Покажи вывод как есть, статус
+   - **2**: ошибка настройки или сети (нет ключа, нет mflux или модели; сообщение называет сцену или героя). Покажи вывод как есть, статус
      `visuals failed "<пояснение>"`, остановись.
    - **3**: кончилась норма Cloudflare, команда печатает «осталось N кадров». **Всегда спрашивай
      пользователя:** ждать сброса в 03:00 по Москве (потом повторить ту же команду) или дорисовать сейчас
@@ -146,19 +147,25 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
      только их: `python3 -m tools.paint --run "RUN" --engine local --scenes <сцены>`.
 5. `python3 -m tools.graphics --run "RUN"`, затем `python3 -m tools.drawing --run "RUN" --sheets`.
 6. **Проход 2.** Вызови **illustrator** по главам: проход «проверка», движок из шага 3. Он смотрит листы
-   по «Планке качества» и перерисовывает 1–3 сцены через `--scenes`; больше брака вернёт списком, тогда
-   перерисуй их сам тем же `tools.paint` и повтори шаги 5–6 для этих сцен.
+   по «Планке качества» и перерисовывает 1–3 сцены через `--scenes` (при `local` по одной сцене за вызов);
+   больше брака вернёт списком, тогда перерисуй их сам: для каждой сцены правка `specs/<id>.json`,
+   `tools.graphics --set <id> --type drawing --spec-file ...`, `tools.paint --engine ENGINE --scenes <сцены>`.
+   После перерисовок (illustrator или твоих) всегда `python3 -m tools.graphics --run "RUN"` и
+   `python3 -m tools.drawing --run "RUN" --sheets --scenes <сцены>`, иначе лист покажет старый кадр.
 7. Лист новых героев канала: `python3 -m tools.drawing --run "RUN" --cast CHANNEL --ids <новые id>` (файл
    `RUN/assets/graphics/sheets/cast_CHANNEL.jpg`). Покажи его на СТОПе 4 вместе с листами кадров.
 
 На СТОПе 4 правка героя это `python3 -m tools.paint --channel CHANNEL --cast-redraw ID --run "RUN" --engine ENGINE`:
-перерисуются все кадры запуска с этим героем. Правка одного кадра это illustrator и `--scenes`.
+перерисуются все кадры запуска с этим героем. После неё обязательно `python3 -m tools.graphics --run "RUN"`,
+`python3 -m tools.drawing --run "RUN" --sheets` и `python3 -m tools.drawing --run "RUN" --cast CHANNEL --ids ID`
+(лист героя), только потом СТОП 4. Правка одного кадра это illustrator и `--scenes`.
 
 **СТОП 4: утверждение кадров.** Статус `visuals waiting_human "утверждение кадров"`. Покажи листы
 `sheet_*.jpg` из `RUN/assets/graphics/sheets/`. **Жди «ок» или номера сцен с правками.** Правки — illustrator для этих
 сцен, затем шаги 2–4. В `painted-story` вместо этого: illustrator (проход «описания») для этих сцен,
-`tools.validate --stage visuals`, `tools.paint --run "RUN" --engine ENGINE --scenes <сцены>`, `tools.graphics --run "RUN"`,
-`tools.drawing --run "RUN" --sheets --scenes <сцены>`. После «ок» статус `visuals done "утверждены"`, переходи к разделу 6.
+`tools.validate --stage visuals`, `tools.graphics --run "RUN" --set <id> --type drawing --spec-file "RUN/assets/graphics/specs/<id>.json"`
+для каждой сцены, `tools.paint --run "RUN" --engine ENGINE --scenes <сцены>`, `tools.graphics --run "RUN"`,
+`tools.drawing --run "RUN" --sheets --scenes <сцены>`; порядок строго такой: set, paint, graphics, листы. После «ок» статус `visuals done "утверждены"`, переходи к разделу 6.
 
 **Без формата:**
 
@@ -177,7 +184,7 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 3. Команда остановилась на «проверка озвучки»: смотри шаг 4. На другом шаге — покажи ошибку как есть.
 4. Клип короче реплики — visual-planner для этих сцен, затем шаг 5.2–5.3 и снова этот раздел, до 3
    кругов. Реплика длиннее 15 секунд — scriptwriter разбивает сцену, затем шаг 3 раздела 3 и раздел 6.
-   **С форматом** шаг другой. Реплика длиннее лимита в 8 секунд — scriptwriter разбивает сцену, затем шаг 3
+   **С форматом** шаг другой. Реплика длиннее лимита формата, `max_scene_sec` (8 для стикмена, 10 для `painted-story`) — scriptwriter разбивает сцену, затем шаг 3
    раздела 3 и **illustrator** только для новых сцен, шаги 2–4 раздела 5 (в `painted-story` — цепочка правок СТОПа 4
    с `tools.paint --scenes`), СТОП 4 только по новым кадрам и снова
    этот раздел. Клипов у рисунков нет, visual-planner не вызывай.

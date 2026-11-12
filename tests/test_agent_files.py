@@ -163,3 +163,17 @@ def test_illustrator_knows_painting():
 def test_metadata_writer_mentions_composite_heroes():
     text = Path(".claude/agents/metadata-writer.md").read_text("utf-8")
     assert "painted-story" in text and "собирательные" in text
+
+
+def test_repaint_chain_is_set_paint_graphics_sheets():
+    ill = Path(".claude/agents/illustrator.md").read_text("utf-8")
+    pos = [ill.index(x) for x in ("--set <id> --type drawing --spec-file", "tools.paint --run \"RUN\" --engine ENGINE --scenes <id>",
+                                  "tools.graphics --run \"RUN\"`;", "--sheets --scenes <id>")]
+    assert pos == sorted(pos) and "ОДНУ сцену" in ill
+    skill = SKILL.read_text("utf-8")
+    assert "--cast CHANNEL --ids ID" in skill and "`max_scene_sec` (8 для стикмена, 10 для `painted-story`)" in skill and "лимита в 8 секунд" not in skill
+    assert "⚠️" in skill and "только `cloudflare`" in skill
+
+
+def test_illustrator_description_mentions_painted_story():
+    assert "painted-story" in frontmatter(".claude/agents/illustrator.md")["description"]
