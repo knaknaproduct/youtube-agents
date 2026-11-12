@@ -35,6 +35,7 @@ class Check(NamedTuple):
     ok: bool
     label: str
     hint: str = ""
+    warn: bool = False  # не блокирует: печатается ⚠️, в «Проблем» не считается
 
 
 def _importable(name: str) -> bool:
@@ -151,8 +152,9 @@ def check_mflux(config: dict) -> Check:
     if not missing:
         return Check(True, "mflux и модель для рисованных кадров")
     return Check(False, f"mflux для рисованных кадров: {'; '.join(missing)}",
+                 "без mflux доступен только движок cloudflare; для local: "
                  "uv venv -p 3.12 .venv-mflux && uv pip install -p .venv-mflux mflux==0.24.0, "
-                 "модель скачается при первом запуске tools.paint (без mflux кадры рисует Cloudflare)")
+                 "модель скачается при первом локальном запуске tools.paint", warn=True)
 
 
 def _min_free_gb() -> float:
@@ -229,7 +231,7 @@ def run_checks(fmt: str | None = None) -> list[Check]:
         config = yaml.safe_load(Path("config.yaml").read_text("utf-8")) or {}
         painting = bool(((config.get("formats") or {}).get(fmt) or {}).get("painting"))
     except Exception:
-        return checks
+        return checks  # испорченный config.yaml уже показал check_config
     return checks + ([check_mflux(config)] if painting else [])
 
 
@@ -239,10 +241,10 @@ def main(argv: list[str] = ()) -> int:
     checks = run_checks(ap.parse_args(list(argv)).format)
     print("Проверка установки youtube-agents:")
     for c in checks:
-        print(f"{'✅' if c.ok else '❌'} {c.label}")
+        print(f"{'✅' if c.ok else '⚠️' if c.warn else '❌'} {c.label}")
         if not c.ok and c.hint:
             print(f"   → {c.hint}")
-    bad = sum(not c.ok for c in checks)
+    bad = sum(not c.ok and not c.warn for c in checks)
     print("Всё готово." if not bad else f"Проблем: {bad}. Исправьте пункты с ❌ и запустите проверку снова.")
     return 1 if bad else 0
 

@@ -188,9 +188,10 @@ def test_doctor_painted_story_checks_mflux(all_ok, monkeypatch, capsys):
     (all_ok / "formats").mkdir()
     (all_ok / "formats" / "painted-story.md").write_text("манера", "utf-8")
     monkeypatch.setenv("HF_HUB_CACHE", str(all_ok / "hub"))
-    assert d.main(["--format", "painted-story"]) == 1
+    assert d.main(["--format", "painted-story"]) == 0
     out = capsys.readouterr().out
-    assert "mflux" in out and "uv venv -p 3.12 .venv-mflux" in out
+    assert "⚠️ mflux" in out and "uv venv -p 3.12 .venv-mflux" in out and "cloudflare" in out
+    assert "Проблем" not in out
 
 
 def test_check_mflux_ok_with_binary_and_cached_model(tmp_path, monkeypatch):
