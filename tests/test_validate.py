@@ -326,3 +326,60 @@ def test_long_line_error_reads_sensibly():
     tl = _format_timeline(text=" ".join(["слово"] * 17))
     errs = [e for e in validate(tl, "script", config=_format_cfg()) if "реплика" in e]
     assert errs and "около 8.5 с" in errs[0]
+
+
+def test_number_allowed_only_with_painting():
+    assert "number" not in allowed_visuals({"graphics": True})
+    assert allowed_visuals({"graphics": True, "painting": True}) == ("drawing", "number", "map", "chart", "timeline")
+    tl = _format_timeline("number")
+    painted = {**_format_cfg(), "formats": {"stickman-joke": {"max_scene_sec": 8, "pause_sec": 0.3,
+                                                             "graphics": True, "painting": True}}}
+    assert not _type_errors(validate(tl, "script", config=painted))
+    assert _type_errors(validate(tl, "script", config=_format_cfg()))
+
+
+def test_number_card_needs_data_source_from_sources():
+    tl = _format_timeline("number")
+    sc = iter_scenes(tl)[0]
+    sc["visual"]["spec"] = {"kind": "single", "value": "5"}
+    assert any("data_source" in e for e in validate(tl, "visuals", config=_format_cfg(), sources="https://a.org"))
+    sc["visual"]["data_source"] = "https://a.org"
+    assert not any("data_source" in e and "scene 1-1" in e
+                   for e in validate(tl, "visuals", config=_format_cfg(), sources="https://a.org"))
+
+
+def _painted(monkeypatch, tmp_path, painting, refs=None, cast_ids=("miner",)):
+    import yaml
+
+    monkeypatch.setattr("tools.validate.text_measure", lambda font: lambda s, size: 0)
+    root = tmp_path / "channels" / "science" / "cast"
+    root.mkdir(parents=True)
+    (root / "cast.yaml").write_text(yaml.safe_dump({c: {"role": "hero"} for c in cast_ids}), "utf-8")
+    run = tmp_path / "run"
+    (run / "assets" / "refs").mkdir(parents=True)
+    (run / "assets" / "refs" / "refs.json").write_text(json.dumps(refs or {}), "utf-8")
+    tl = _format_timeline()
+    tl["chapters"][1:] = []
+    iter_scenes(tl)[0]["visual"]["spec"] = {"painting": {"prompt": "шахта", **painting}}
+    return validate(tl, "visuals", config=_format_cfg(), run_dir=run, channels_root=tmp_path / "channels")
+
+
+def test_painting_known_cast_and_ref_ok(monkeypatch, tmp_path):
+    refs = {"lamp": {"license": "CC BY 4.0", "url": "u", "attribution": "a", "path": "p"}}
+    assert _painted(monkeypatch, tmp_path, {"cast": ["miner"], "refs": ["lamp"]}, refs) == []
+
+
+def test_painting_unknown_cast_is_error(monkeypatch, tmp_path):
+    errs = _painted(monkeypatch, tmp_path, {"cast": ["ghost"]})
+    assert any(e.startswith("scene 1-1") and "неизвестный герой ghost" in e for e in errs)
+
+
+def test_painting_ref_without_license_is_error(monkeypatch, tmp_path):
+    errs = _painted(monkeypatch, tmp_path, {"refs": ["lamp"]})
+    assert any(e.startswith("scene 1-1") and "lamp" in e for e in errs)
+
+
+def test_painting_ref_with_cc_by_sa_is_error(monkeypatch, tmp_path):
+    refs = {"lamp": {"license": "CC BY-SA 4.0", "url": "u", "attribution": "a", "path": "p"}}
+    errs = _painted(monkeypatch, tmp_path, {"refs": ["lamp"]}, refs)
+    assert any(e.startswith("scene 1-1") and "lamp" in e and "лиценз" in e for e in errs)

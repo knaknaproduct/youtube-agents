@@ -178,3 +178,25 @@ def test_doctor_reports_unknown_format(all_ok, capsys):
     _format_config(all_ok)
     assert d.main(["--format", "stickman-jok"]) == 1
     assert "stickman-jok" in capsys.readouterr().out
+
+
+def test_doctor_painted_story_checks_mflux(all_ok, monkeypatch, capsys):
+    (all_ok / "config.yaml").write_text(
+        "drawing_font_file: hand.ttf\npaint: {mflux_bin: nope/bin, local_model: Org/Model}\n"
+        "formats: {painted-story: {painting: true}}\n", "utf-8")
+    (all_ok / "fonts" / "hand.ttf").write_bytes(b"f")
+    (all_ok / "formats").mkdir()
+    (all_ok / "formats" / "painted-story.md").write_text("манера", "utf-8")
+    monkeypatch.setenv("HF_HUB_CACHE", str(all_ok / "hub"))
+    assert d.main(["--format", "painted-story"]) == 1
+    out = capsys.readouterr().out
+    assert "mflux" in out and "uv venv -p 3.12 .venv-mflux" in out
+
+
+def test_check_mflux_ok_with_binary_and_cached_model(tmp_path, monkeypatch):
+    monkeypatch.setattr(d, "ROOT", tmp_path)
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "mflux-generate-flux2-edit").write_text("x")
+    (tmp_path / "hub" / "models--Org--Model").mkdir(parents=True)
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "hub"))
+    assert d.check_mflux({"paint": {"mflux_bin": "bin", "local_model": "Org/Model"}}).ok

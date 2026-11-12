@@ -20,6 +20,7 @@ from tools.probe import ffmpeg_has_subtitles
 
 PY_VERSION = tuple(sys.version_info[:3])
 MIN_PY = (3, 9)
+ROOT = Path(__file__).resolve().parent.parent
 GEO_FILE = Path("assets/geo/ne_50m_admin_0_countries.geojson")
 DEFAULT_MIN_FREE_GB = 10
 
@@ -132,6 +133,28 @@ def check_drawing_font() -> Check:
     return Check(False, f"шрифт рисунков: нет {font} в {FONT_DIR}", "установите шрифт, ссылка в assets/drawing/LICENSES.md")
 
 
+def _hf_cache() -> Path:
+    if os.environ.get("HF_HUB_CACHE"):
+        return Path(os.environ["HF_HUB_CACHE"])
+    if os.environ.get("HF_HOME"):
+        return Path(os.environ["HF_HOME"]) / "hub"
+    return Path.home() / ".cache" / "huggingface" / "hub"
+
+
+def check_mflux(config: dict) -> Check:
+    """Локальная отрисовка кадров на Mac: mflux и модель в кэше Hugging Face."""
+    paint = config.get("paint") or {}
+    tool = ROOT / str(paint.get("mflux_bin", ".venv-mflux/bin")) / "mflux-generate-flux2-edit"
+    model = str(paint.get("local_model", ""))
+    folder = _hf_cache() / ("models--" + model.replace("/", "--"))
+    missing = [n for n, ok in ((f"нет {tool}", tool.is_file()), (f"модель {model} не скачана", folder.is_dir())) if not ok]
+    if not missing:
+        return Check(True, "mflux и модель для рисованных кадров")
+    return Check(False, f"mflux для рисованных кадров: {'; '.join(missing)}",
+                 "uv venv -p 3.12 .venv-mflux && uv pip install -p .venv-mflux mflux==0.24.0, "
+                 "модель скачается при первом запуске tools.paint (без mflux кадры рисует Cloudflare)")
+
+
 def _min_free_gb() -> float:
     """Порог из config.yaml; если файл испорчен, об этом отдельно скажет check_config."""
     try:
@@ -198,7 +221,16 @@ def run_checks(fmt: str | None = None) -> list[Check]:
         check_channels(),
         check_disk(),
     ]
-    return checks + ([check_format(fmt), check_cloudflare_keys(), check_chrome(), check_drawing_font()] if fmt else [])
+    if not fmt:
+        return checks
+    checks += [check_format(fmt), check_cloudflare_keys(), check_chrome(), check_drawing_font()]
+    try:
+        import yaml
+        config = yaml.safe_load(Path("config.yaml").read_text("utf-8")) or {}
+        painting = bool(((config.get("formats") or {}).get(fmt) or {}).get("painting"))
+    except Exception:
+        return checks
+    return checks + ([check_mflux(config)] if painting else [])
 
 
 def main(argv: list[str] = ()) -> int:

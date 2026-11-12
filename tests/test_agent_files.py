@@ -141,3 +141,8 @@ def test_docs_know_copywriter():
     claude = Path("CLAUDE.md").read_text("utf-8")
     assert all(w in claude for w in ("copywriter", "narrators/", "--narrator", "model: opus"))
     assert "--narrator" in Path("README.md").read_text("utf-8")
+
+
+def test_painted_story_format_rules():
+    text = Path("formats/painted-story.md").read_text("utf-8")
+    assert all(w in text for w in ("собирательн", "до 20 слов", "number", "sources.md", "кредит"))

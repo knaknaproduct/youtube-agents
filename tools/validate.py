@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+from tools.archive_search import _allowed, load_refs
+from tools.cast import load_cast
 from tools.common import effective_config, iter_scenes, load_config, load_timeline
 from tools.drawing import check_spec, text_measure
 from tools.licenses import check_music, parse_licenses
@@ -14,8 +16,8 @@ from tools.timing import estimate_sec
 
 STAGES = ("script", "visuals", "tts", "render")
 FILE_TYPES = ("stock", "archive")
-GENERATED_TYPES = ("map", "chart", "timeline", "drawing")
-SOURCED_TYPES = ("chart", "timeline")
+GENERATED_TYPES = ("map", "chart", "timeline", "drawing", "number")
+SOURCED_TYPES = ("chart", "timeline", "number")
 VISUAL_TYPES = FILE_TYPES + GENERATED_TYPES
 LONG_VIDEO_SEC = 600
 LONG_MIN_CHAPTERS, LONG_MAX_CHAPTERS = 6, 10
@@ -25,7 +27,9 @@ MAX_AV_DIFF_SEC = 0.1
 
 def allowed_visuals(config: dict) -> tuple[str, ...]:
     """Типы кадров в запуске с форматом."""
-    return ("drawing", "map", "chart", "timeline") if config.get("graphics") else ("drawing",)
+    if not config.get("graphics"):
+        return ("drawing",)
+    return ("drawing", "number", "map", "chart", "timeline") if config.get("painting") else ("drawing", "map", "chart", "timeline")
 
 
 def validate_topics(data: dict) -> list[str]:
@@ -102,7 +106,23 @@ def _repeats(tl: dict, field: str) -> list[str]:
             for value, ids in owners.items() if len(ids) > 1]
 
 
-def _drawings(tl: dict, cfg: dict) -> list[str]:
+def _painting_refs(sid, painting: dict, tl: dict, run_dir: Path, channels_root: Path) -> list[str]:
+    """Герои и образцы рисованного кадра: есть в канале и в refs.json, лицензия годится."""
+    errs: list[str] = []
+    if not isinstance(painting, dict):
+        return errs
+    cast = load_cast(tl["channel"], channels_root)
+    errs += [f"scene {sid}: неизвестный герой {cid}" for cid in painting.get("cast") or [] if cid not in cast]
+    refs = load_refs(run_dir)
+    for name in painting.get("refs") or []:
+        if name not in refs:
+            errs.append(f"scene {sid}: образца {name} нет в assets/refs/refs.json")
+        elif not _allowed(str(refs[name].get("license") or "")):
+            errs.append(f"scene {sid}: лицензия образца {name} ({refs[name].get('license')}) не годится")
+    return errs
+
+
+def _drawings(tl: dict, cfg: dict, run_dir: Path | None = None, channels_root: Path = Path("channels")) -> list[str]:
     """Брак рисованных кадров запуска с форматом."""
     errs: list[str] = []
     owners: dict[str, list] = {}
@@ -113,12 +133,15 @@ def _drawings(tl: dict, cfg: dict) -> list[str]:
             continue
         measure = measure or text_measure(cfg["drawing_font_file"])
         errs += [f"scene {sc.get('id')}: {e}" for e in check_spec(v["spec"], measure)]
+        if run_dir is not None and v["spec"].get("painting") is not None:
+            errs += _painting_refs(sc.get("id"), v["spec"]["painting"], tl, run_dir, channels_root)
         owners.setdefault(json.dumps(v["spec"], sort_keys=True), []).append(sc.get("id"))
     return errs + [f"повтор кадра в сценах: {', '.join(map(str, ids))}" for ids in owners.values() if len(ids) > 1]
 
 
-def _visuals(tl: dict, sources: str, cfg: dict) -> list[str]:
-    errs = _drawings(tl, cfg) if tl.get("format") else []
+def _visuals(tl: dict, sources: str, cfg: dict, run_dir: Path | None = None,
+             channels_root: Path = Path("channels")) -> list[str]:
+    errs = _drawings(tl, cfg, run_dir, channels_root) if tl.get("format") else []
     for sc in iter_scenes(tl):
         sid = sc.get("id")
         v = sc.get("visual") or {}
@@ -173,14 +196,15 @@ def _music(tl: dict, licenses: dict) -> list[str]:
 
 
 def validate(tl: dict, stage: str, durations: dict[str, float] | None = None,
-             licenses: dict | None = None, config: dict | None = None, sources: str = "") -> list[str]:
+             licenses: dict | None = None, config: dict | None = None, sources: str = "",
+             run_dir: Path | None = None, channels_root: Path = Path("channels")) -> list[str]:
     if stage not in STAGES:
         raise ValueError(f"unknown stage: {stage}")
     cfg = effective_config(config if config is not None else load_config(), tl)
     if stage == "script":
         return _script(tl, cfg)
     if stage == "visuals":
-        return _visuals(tl, sources, cfg)
+        return _visuals(tl, sources, cfg, run_dir, channels_root)
     if stage == "tts":
         return _tts(tl, durations or {}, cfg)
     return _music(tl, licenses or {})
@@ -240,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
         src = run / "sources.md"
         sources = src.read_text("utf-8") if src.exists() else ""
         try:
-            errs += validate(tl, a.stage, durations=durations, licenses=licenses, config=cfg, sources=sources)
+            errs += validate(tl, a.stage, durations=durations, licenses=licenses, config=cfg, sources=sources, run_dir=run)
         except ValueError as e:
             errs.append(str(e))
     if a.final:

@@ -46,3 +46,10 @@ formats:
     style: {font: Neucha, font_file: Neucha-Regular.ttf, accent: E0A92E,
             background: F5EFE0, text: 1B1712, muted: 8A7652}
   stickman-mystery: *stickman
+  painted-story:
+    max_scene_sec: 10
+    pause_sec: 0.25
+    graphics: true
+    painting: true
+    style: {font: Golos Text ExtraBold, font_file: GolosTextExtraBold-Static.ttf, accent: B8862B,
+            alarm: B03A2E, background: F3EEE3, text: 1B1712, muted: 8A7652}
