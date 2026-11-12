@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Sequence
 
 import yaml
 from PIL import Image, UnidentifiedImageError
@@ -43,16 +43,26 @@ def _key(name: str) -> str:
     return value
 
 
-def _multipart(fields: dict) -> tuple[bytes, str]:
+def multipart(fields: dict, files: Sequence[tuple[str, Path]] = ()) -> tuple[bytes, str]:
+    """Тело запроса multipart/form-data: текстовые поля и файлы-картинки (имя поля, путь)."""
     boundary = uuid.uuid4().hex
-    parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n' for k, v in fields.items()]
-    return ("".join(parts) + f"--{boundary}--\r\n").encode("utf-8"), f"multipart/form-data; boundary={boundary}"
+    chunks = [f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode("utf-8")
+              for k, v in fields.items()]
+    for field, path in files:
+        path = Path(path)
+        head = (f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{path.name}"\r\n'
+                "Content-Type: image/jpeg\r\n\r\n")
+        chunks += [head.encode("utf-8"), path.read_bytes(), b"\r\n"]
+    chunks.append(f"--{boundary}--\r\n".encode("utf-8"))
+    return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
 
 
-def fetch_image(prompt: str) -> bytes:
+def cloudflare_image(prompt: str, width: int, height: int, images: Sequence[Path] = (),
+                     opener=urllib.request.urlopen) -> bytes:
+    """Картинка от модели Cloudflare; образцы уходят полями input_image_0, input_image_1 и так далее."""
     config = load_config()
-    body, content_type = _multipart({"prompt": prompt, "width": config["background_width"],
-                                     "height": config["background_height"]})
+    files = [(f"input_image_{i}", Path(p)) for i, p in enumerate(images)]
+    body, content_type = multipart({"prompt": prompt, "width": width, "height": height}, files)
     url = (f"https://api.cloudflare.com/client/v4/accounts/{_key('CLOUDFLARE_ACCOUNT_ID')}"
            f"/ai/run/{config['background_model']}")
     request = urllib.request.Request(url, body, {"Authorization": f"Bearer {_key('CLOUDFLARE_API_TOKEN')}",
@@ -60,7 +70,7 @@ def fetch_image(prompt: str) -> bytes:
 
     def attempt() -> bytes:
         try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_SEC, context=ssl_context()) as response:
+            with opener(request, timeout=TIMEOUT_SEC, context=ssl_context()) as response:
                 return base64.b64decode(json.load(response)["result"]["image"])
         except urllib.error.HTTPError as e:
             if e.code == 429:
@@ -68,6 +78,11 @@ def fetch_image(prompt: str) -> bytes:
             raise RuntimeError(f"Cloudflare ответил {e.code}: {e.read()[:200].decode('utf-8', 'replace')}") from e
 
     return retry(attempt, no_retry=(QuotaError,))
+
+
+def fetch_image(prompt: str) -> bytes:
+    config = load_config()
+    return cloudflare_image(prompt, config["background_width"], config["background_height"])
 
 
 def _fit(raw: bytes) -> Image.Image:

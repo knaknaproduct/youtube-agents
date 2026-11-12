@@ -5,7 +5,11 @@ import pytest
 import yaml
 from PIL import Image
 
-from tools.backgrounds import generate_background
+import base64
+import json
+import urllib.error
+
+from tools.backgrounds import QuotaError, cloudflare_image, generate_background, multipart
 
 
 def _picture(size=(1344, 768)) -> bytes:
@@ -77,3 +81,62 @@ def test_broken_picture_leaves_no_file(tmp_path):
 def test_unsafe_name_is_rejected(tmp_path, name):
     with pytest.raises(ValueError):
         generate_background(name, "улица", root=tmp_path, fetch=Fetch())
+
+
+def test_multipart_carries_image_files(tmp_path):
+    jpg = tmp_path / "ref.jpg"
+    jpg.write_bytes(b"\xff\xd8JPEGBYTES")
+    body, content_type = multipart({"prompt": "p"}, [("input_image_0", jpg)])
+    assert content_type.startswith("multipart/form-data; boundary=")
+    assert b'name="input_image_0"; filename="' in body
+    assert b"JPEGBYTES" in body and b'name="prompt"' in body
+
+
+class _Response:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self, *a):
+        return json.dumps(self.payload).encode()
+
+
+def _cf_env(monkeypatch):
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "acc")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "tok")
+
+
+def test_cloudflare_image_sends_images_in_order(tmp_path, monkeypatch):
+    _cf_env(monkeypatch)
+    first, second = tmp_path / "a.jpg", tmp_path / "b.jpg"
+    first.write_bytes(b"FIRSTIMG")
+    second.write_bytes(b"SECONDIMG")
+    seen = []
+
+    def opener(request, timeout=None, context=None):
+        seen.append(request)
+        return _Response({"result": {"image": base64.b64encode(b"RESULT").decode()}})
+
+    out = cloudflare_image("p", 1024, 576, [first, second], opener=opener)
+    assert out == b"RESULT" and len(seen) == 1
+    body = seen[0].data
+    assert body.index(b'name="input_image_0"') < body.index(b'name="input_image_1"')
+    assert body.index(b"FIRSTIMG") < body.index(b"SECONDIMG")
+
+
+def test_cloudflare_quota_is_not_retried(monkeypatch):
+    _cf_env(monkeypatch)
+    calls = []
+
+    def opener(request, timeout=None, context=None):
+        calls.append(1)
+        raise urllib.error.HTTPError("u", 429, "quota", {}, None)
+
+    with pytest.raises(QuotaError):
+        cloudflare_image("p", 1024, 576, opener=opener)
+    assert len(calls) == 1
