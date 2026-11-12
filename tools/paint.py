@@ -78,11 +78,14 @@ def cloudflare_engine(prompt: str, images: list[Path], seed: int, out: Path, con
     image.resize((w, h), Image.LANCZOS).save(out, "JPEG", quality=JPEG_QUALITY)
 
 
+ROOT = Path(__file__).resolve().parent.parent
+
+
 def mflux_cmd(prompt: str, images: list[Path], seed: int, out: Path, config: dict) -> list[str]:
     """Команда mflux списком: пути с кириллицей и пробелами идут отдельными аргументами."""
     p = config["paint"]
     tool = "mflux-generate-flux2-edit" if images else "mflux-generate-flux2"
-    cmd = [str(Path(p["mflux_bin"]) / tool), "--model", str(p["local_model"]), "--base-model", "flux2-klein-4b",
+    cmd = [str(ROOT / p["mflux_bin"] / tool), "--model", str(p["local_model"]), "--base-model", "flux2-klein-4b",
            "--width", str(p["width"]), "--height", str(p["height"]), "--steps", str(p["steps"]),
            "--seed", str(seed), "--prompt", prompt, "--output", str(out)]
     if images:
@@ -278,6 +281,10 @@ def main(argv: list[str] | None = None, config: dict | None = None,
         if not (args.run and args.engine):
             return fail("нужны --run и --engine", 2)
         run_dir = Path(args.run)
+        if args.engine == "cloudflare":
+            from tools.backgrounds import _key
+            _key("CLOUDFLARE_ACCOUNT_ID")
+            _key("CLOUDFLARE_API_TOKEN")
         if args.cast_redraw:
             if not args.channel:
                 return fail("для --cast-redraw нужен --channel", 2)
@@ -287,10 +294,6 @@ def main(argv: list[str] | None = None, config: dict | None = None,
             kept = {k: v for k, v in records.items() if args.cast_redraw not in (v.get("cast") or [])}
             if kept != records:
                 _write_records(jsonl, kept)
-        if args.engine == "cloudflare":
-            from tools.backgrounds import _key
-            _key("CLOUDFLARE_ACCOUNT_ID")
-            _key("CLOUDFLARE_API_TOKEN")
         report = paint_run(run_dir, args.engine, cfg, chapter=args.chapter, scenes=args.scenes,
                            channels_root=channels_root)
     except QuotaLeft as e:
