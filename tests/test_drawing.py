@@ -356,3 +356,26 @@ def test_painting_without_picture_is_clear_error(tmp_path):
         compile_svg(_painted(), "Neucha")
     with pytest.raises(ValueError, match="python3 -m tools.paint"):
         compile_svg(_painted(), "Neucha", picture=tmp_path / "нет.jpg")
+
+
+def _cast_channel(tmp_path, names):
+    from tools.cast import add_cast, cast_image
+
+    root = tmp_path / "channels"
+    for cid in names:
+        add_cast("business", cid, cid.title(), "hero", "описание", root)
+        path = cast_image("business", cid, root)
+        Image.new("RGB", (300, 500), "gray").save(path)
+    return root
+
+
+def test_cast_sheet_has_every_member(tmp_path):
+    from tools.drawing import make_cast_sheet
+
+    root = _cast_channel(tmp_path, ["zhenya", "kostya"])
+    one = make_cast_sheet("business", tmp_path / "o1", ["zhenya"], root)
+    both = make_cast_sheet("business", tmp_path / "o2", None, root)
+    assert both.name == "cast_business.jpg"
+    assert Image.open(both).width == 2 * Image.open(one).width
+    with pytest.raises(ValueError):
+        make_cast_sheet("business", tmp_path / "o3", ["nobody"], root)

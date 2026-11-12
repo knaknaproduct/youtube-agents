@@ -699,15 +699,80 @@ def make_sheets(run_dir: Path, per_sheet: int = 12, chapter: str | None = None,
     return sheets
 
 
+def _caption_font(size: int):
+    """Шрифт подписей: Golos из проекта, а если его нет, встроенный."""
+    from PIL import ImageFont
+
+    from tools.channels import FONT_DIR
+
+    try:
+        return ImageFont.truetype(str(FONT_DIR / "GolosTextExtraBold-Static.ttf"), size)
+    except OSError:
+        return ImageFont.load_default(size=size)
+
+
+def make_cast_sheet(channel: str, out_dir: Path, ids: list[str] | None = None,
+                    root: Path = Path("channels")) -> Path:
+    """Лист героев канала: образцы в ряд, под каждым «имя (id, роль)». Без `ids` все герои."""
+    from PIL import Image, ImageDraw
+
+    from tools.cast import cast_image, load_cast
+
+    cast = load_cast(channel, root)
+    chosen = list(cast) if ids is None else list(ids)
+    unknown = [c for c in chosen if c not in cast]
+    if unknown:
+        raise ValueError(f"нет героя в канале {channel}: {', '.join(unknown)}")
+    if not chosen:
+        raise ValueError(f"в канале {channel} нет героев")
+    shown = []
+    for cid in chosen:
+        path = cast_image(channel, cid, root)
+        if not path.exists():
+            raise ValueError(f"нет картинки героя {cid}: {path}")
+        shown.append((cid, Image.open(path).convert("RGB")))
+    cell_h = SHEET_H + 2 * SHEET_LABEL_PX
+    font = _caption_font(SHEET_LABEL_PX - 4)
+    sheet = Image.new("RGB", (len(shown) * SHEET_W, cell_h), "white")
+    painter = ImageDraw.Draw(sheet)
+    for i, (cid, image) in enumerate(shown):
+        x = i * SHEET_W
+        scale = min(SHEET_W / image.width, SHEET_H / image.height)
+        size = (max(1, int(image.width * scale)), max(1, int(image.height * scale)))
+        sheet.paste(image.resize(size), (x + (SHEET_W - size[0]) // 2, 0))
+        rec = cast[cid]
+        text = f"{rec.get('name', cid)} ({cid}, {rec.get('role', '')})"
+        painter.text((x + 6, SHEET_H + 8), text, fill="black", font=font)
+        if rec.get("pending"):
+            painter.text((x + 6, SHEET_H + 8 + SHEET_LABEL_PX), "ещё не утверждён", fill="gray", font=font)
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"cast_{channel}.jpg"
+    part = out_dir / f"cast_{channel}.jpg.part"
+    sheet.save(part, format="JPEG", quality=88)
+    part.replace(out)
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Листы рисованных кадров запуска")
     ap.add_argument("--run", required=True)
+    ap.add_argument("--cast", help="лист героев этого канала")
+    ap.add_argument("--ids", help="только эти герои через запятую, например zhenya,kostya")
     ap.add_argument("--sheets", action="store_true", help="собрать листы по 12 кадров")
     ap.add_argument("--chapter", help="только сцены этой главы")
     ap.add_argument("--scenes", help="только эти сцены через запятую, например 2-3,2-7")
     args = ap.parse_args(argv)
+    if args.cast:
+        ids = [s.strip() for s in args.ids.split(",") if s.strip()] if args.ids else None
+        try:
+            print(make_cast_sheet(args.cast, Path(args.run) / "assets" / "graphics" / "sheets", ids))
+        except (OSError, ValueError) as e:
+            print(str(e), file=sys.stderr)
+            return 2
+        return 0
     if not args.sheets:
-        ap.error("укажите --sheets")
+        ap.error("укажите --sheets или --cast")
     only = [s.strip() for s in args.scenes.split(",") if s.strip()] if args.scenes else None
     try:
         for path in make_sheets(Path(args.run), chapter=args.chapter, scenes=only):
