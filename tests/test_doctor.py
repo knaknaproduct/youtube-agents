@@ -40,7 +40,7 @@ def all_ok(monkeypatch, tmp_path):
 def test_all_ok_exit_0_and_key_value_never_printed(all_ok, capsys):
     assert d.main() == 0
     out = capsys.readouterr().out
-    assert "❌" not in out and out.count("✅") == 12
+    assert "❌" not in out and out.count("✅") == 13
     assert "найден" in out and SECRET not in out
 
 

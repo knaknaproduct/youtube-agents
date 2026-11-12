@@ -214,6 +214,7 @@ def run_checks(fmt: str | None = None) -> list[Check]:
         check_module("yaml", "PyYAML"),
         check_module("edge_tts", "edge-tts"),
         check_module("matplotlib", "matplotlib"),
+        check_module("yt_dlp", "yt-dlp"),
         check_binary("ffmpeg"),
         check_binary("ffprobe"),
         check_subtitles(),

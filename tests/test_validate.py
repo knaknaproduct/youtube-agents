@@ -168,13 +168,49 @@ def test_render_without_music_is_valid():
     assert validate(timeline(), "render", licenses={}, config=cfg) == []
 
 
+def _topic(i):
+    return {"id": i, "title": "t", "hook": "h", "why": "w", "demand": "d", "gap": "g", "risks": "r",
+            "packaging": {"video_title": "Название", "thumbnail": "обложка"},
+            "scores": {"demand": 3, "gap": 4, "story": 5, "visuals": 2, "facts": 1}, "sources": ["u1", "u2"]}
+
+
+def _topics():
+    return {"topics": [_topic(i) for i in range(5)],
+            "rejected": [{"title": f"r{i}", "reason": "слабый спрос"} for i in range(10)]}
+
+
 def test_topics_need_five_with_two_sources_each():
-    ok = {"topics": [{"id": i, "title": "t", "why": "w", "risks": "r", "sources": ["u1", "u2"]} for i in range(5)]}
+    ok = _topics()
     assert validate_topics(ok) == []
     ok["topics"][2]["sources"] = ["u1"]
     assert any("topic 2" in e for e in validate_topics(ok))
-    assert any("5" in e for e in validate_topics({"topics": ok["topics"][:4]}))
+    assert any("5" in e for e in validate_topics({**ok, "topics": ok["topics"][:4]}))
 
+
+def test_topics_need_hook_demand_gap_and_packaging():
+    data = _topics()
+    t = data["topics"][1]
+    t["gap"] = " "
+    del t["hook"]
+    t["packaging"] = {"video_title": "x" * 71}
+    errs = validate_topics(data)
+    assert "topic 1: пустое поле 'gap'" in errs and "topic 1: пустое поле 'hook'" in errs
+    assert "topic 1: пустое поле 'packaging.thumbnail'" in errs
+    assert any("video_title длиннее 70" in e for e in errs)
+
+
+def test_topic_scores_are_integers_one_to_five():
+    data = _topics()
+    data["topics"][0]["scores"] = {"demand": 6, "gap": 0, "story": "5", "visuals": True}
+    errs = validate_topics(data)
+    assert {e.split(":")[1].split()[0] for e in errs} == {"scores.demand", "scores.gap", "scores.story",
+                                                           "scores.visuals", "scores.facts"}
+
+
+def test_topics_need_ten_rejected_with_reason():
+    data = _topics()
+    data["rejected"] = data["rejected"][:9] + [{"title": "без причины", "reason": ""}]
+    assert any(e.startswith("rejected: нужно минимум 10") and "найдено 9" in e for e in validate_topics(data))
 
 def _cli(run, stage):
     return subprocess.run([sys.executable, "-m", "tools.validate", "--run", str(run), "--stage", stage],

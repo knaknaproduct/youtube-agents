@@ -32,6 +32,12 @@ def allowed_visuals(config: dict) -> tuple[str, ...]:
     return ("drawing", "number", "map", "chart", "timeline") if config.get("painting") else ("drawing", "map", "chart", "timeline")
 
 
+TOPIC_TEXT = ("title", "hook", "why", "demand", "gap", "risks")
+TOPIC_SCORES = ("demand", "gap", "story", "visuals", "facts")
+MIN_REJECTED = 10
+MAX_VIDEO_TITLE = 70
+
+
 def validate_topics(data: dict) -> list[str]:
     topics = data.get("topics") or []
     errs = []
@@ -39,11 +45,27 @@ def validate_topics(data: dict) -> list[str]:
         errs.append(f"topics: нужно ровно 5 тем, найдено {len(topics)}")
     for i, t in enumerate(topics):
         tid = t.get("id", i)
-        for f in ("title", "why", "risks"):
+        for f in TOPIC_TEXT:
             if not str(t.get(f) or "").strip():
                 errs.append(f"topic {tid}: пустое поле '{f}'")
+        pack = t.get("packaging") if isinstance(t.get("packaging"), dict) else {}
+        for f in ("video_title", "thumbnail"):
+            if not str(pack.get(f) or "").strip():
+                errs.append(f"topic {tid}: пустое поле 'packaging.{f}'")
+        if len(str(pack.get("video_title") or "")) > MAX_VIDEO_TITLE:
+            errs.append(f"topic {tid}: packaging.video_title длиннее {MAX_VIDEO_TITLE} символов")
+        scores = t.get("scores") if isinstance(t.get("scores"), dict) else {}
+        for f in TOPIC_SCORES:
+            v = scores.get(f)
+            if not (isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 5):
+                errs.append(f"topic {tid}: scores.{f} должно быть целым от 1 до 5")
         if len([s for s in (t.get("sources") or []) if str(s).strip()]) < 2:
             errs.append(f"topic {tid}: нужно минимум 2 источника")
+    rejected = [r for r in (data.get("rejected") or [])
+                if isinstance(r, dict) and str(r.get("title") or "").strip() and str(r.get("reason") or "").strip()]
+    if len(rejected) < MIN_REJECTED:
+        errs.append(f"rejected: нужно минимум {MIN_REJECTED} отброшенных тем с title и reason, "
+                    f"найдено {len(rejected)}")
     return errs
 
 

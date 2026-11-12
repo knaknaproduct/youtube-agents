@@ -16,6 +16,7 @@ H.264/AAC) и материалы для ручной публикации. Тр�
 - `python3 -m tools.validate --run "RUN" --stage topics|script|visuals|tts|render [--final]`
 - `python3 -m tools.script_merge --run "RUN" --channel C --target-sec N` — главы в `timeline.json`, `script.md`.
 - `python3 -m tools.stock_search`, `python3 -m tools.archive_search`, `python3 -m tools.music_search` — поиск материалов.
+- `python3 -m tools.yt_research "запрос" --run "RUN"` — спрос на тему: ролики YouTube (просмотры, подписчики, язык); `--wiki "Статья" --lang ru|en` — просмотры Википедии; `--subs URL --run "RUN"` — текст субтитров конкурента. Пишет в `RUN/demand.md`.
 - `python3 -m tools.graphics --run "RUN"` — заставки и графика; с `--set` назначает сцене кадр, с `--set-drawings N` все рисунки главы.
 - `python3 -m tools.geo --download` — данные для карт.
 - `python3 -m tools.backgrounds --name N --prompt "..."` — заказать богатый фон.
@@ -40,7 +41,7 @@ assets/music/      треки, LICENSES.md
 assets/geo/        контуры стран Natural Earth
 assets/drawing/    фоны, предметы, backgrounds.yaml, LICENSES.md
 runs/<канал>/<ГГГГ-ММ-ДД>-<слаг>/
-  narrator.md topics.json outline.md research.md script/<NN>.json script.md sources.md timeline.json
+  narrator.md topics.json demand.md research/competitors/ outline.md research.md script/<NN>.json script.md sources.md timeline.json
   assets/{clips,images,images/paint,refs,graphics,voice}/ chapters/<NN>.{mp4,wav,hash}
   final.mp4 cover.jpg subtitles.srt youtube/{chapters.txt,metadata.md}
   attribution.txt qa.md status.json

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-TOOLS = {"topic-scout": "WebSearch, WebFetch, Write", "outline-writer": "Read, WebSearch, WebFetch, Write",
+TOOLS = {"topic-scout": "WebSearch, WebFetch, Write, Bash", "outline-writer": "Read, WebSearch, WebFetch, Write",
          "scriptwriter": "Read, Write", "copywriter": "Read, Write", "fact-checker": "Read, WebSearch, WebFetch, Write",
          "visual-planner": "Read, Write, Bash", "illustrator": "Read, Write, Bash",
          "metadata-writer": "Read, Write", "qa-reviewer": "Read, Bash"}

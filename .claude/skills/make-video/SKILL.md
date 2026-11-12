@@ -74,13 +74,15 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 
 ## 1. Темы
 
-Вызови **topic-scout** (задача, `RUN`, текст `BRAND`), затем
+Вызови **topic-scout** (задача, `RUN`, текст `BRAND`, `FORMAT`, если есть), затем
 `python3 -m tools.validate --run "RUN" --stage topics`. Ошибки — снова topic-scout с полным
 `topics.json` и строками ошибок, до 3 кругов.
 
 ## СТОП 1: выбор темы
 
-Статус `topics waiting_human "выбор темы"`. Покажи 5 тем: название, почему, риски, ссылки.
+Статус `topics waiting_human "выбор темы"`. Покажи 5 тем из `RUN/topics.json`: название ролика,
+обложка, зацепка, спрос (цифры), чего нет на русском, оценки и их сумма, риски, ссылки. Ниже одной
+строкой число отброшенных тем и где подробности спроса: `RUN/demand.md`. Посоветуй одну тему.
 **Жди ответа.** Затем статус `topics done "тема N"`.
 
 ## 2. План
