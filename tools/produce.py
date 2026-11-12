@@ -9,7 +9,7 @@ from typing import Callable
 
 from tools import cover, render, validate
 from tools.common import load_config
-from tools.tts import EdgeTTSProvider, TTSProvider, synthesize_scenes
+from tools.tts import TTSProvider, VoiceRouter, set_voice, synthesize_scenes
 
 TTS_ROUNDS = 5
 TTS_WAIT_SEC = 60
@@ -39,7 +39,7 @@ def produce(run_dir: Path, title: str | None = None, provider: TTSProvider | Non
     run = str(run_dir)
     config = config or load_config()
     print("озвучка...", flush=True)
-    tts_rounds(Path(run_dir), provider or EdgeTTSProvider(), config, sleep=sleep)
+    tts_rounds(Path(run_dir), provider or VoiceRouter(config), config, sleep=sleep)
     steps = [
         ("проверка озвучки", lambda: validate.main(["--run", run, "--stage", "tts"])),
         ("сборка", lambda: render.main(["--run", run])),
@@ -61,8 +61,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Озвучка, сборка и проверки ролика одной командой")
     ap.add_argument("--run", required=True)
     ap.add_argument("--title", help="заголовок обложки; без него обложка не делается")
+    ap.add_argument("--voice", help="голос ролика «движок:имя», запоминается в timeline.json")
     args = ap.parse_args(argv)
     try:
+        if args.voice:
+            set_voice(Path(args.run), args.voice)
         return produce(Path(args.run), args.title)
     except Exception as e:
         print(f"{type(e).__name__}: {e}", file=sys.stderr)

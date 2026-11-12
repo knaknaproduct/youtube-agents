@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import hashlib
+import json
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -55,6 +57,54 @@ class EdgeTTSProvider:
         return TTSResult(sec=edge_sec(words, media_duration(out_path)), words=words)
 
 
+class VoiceSetupError(RuntimeError):
+    """Голос настроен неверно (нет ключа, неизвестный голос или движок): повтор не поможет."""
+
+
+class VoicesToolProvider:
+    """Движки из папки «Голоса для ИИ» (piper, silero, elevenlabs …) через её tts.py.
+    Метки слов: у elevenlabs настоящие, у остальных расчётные по длине слов."""
+
+    def __init__(self, engine: str, tool_dir: Path, timeout_sec: float = 600.0):
+        self.engine = engine
+        self.tool_dir = Path(tool_dir)
+        self.timeout_sec = timeout_sec
+
+    def synthesize(self, text: str, voice: str, out_path: Path) -> TTSResult:
+        python = self.tool_dir / ".venv/bin/python"
+        script = self.tool_dir / "tts.py"
+        if not python.exists() or not script.exists():
+            raise VoiceSetupError(f"нет инструмента голосов: {script} (voices_tool в config.yaml)")
+        Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+        cmd = [str(python), str(script), self.engine, "--text", text, "--voice", voice,
+               "--out", str(Path(out_path).resolve()), "--json"]
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=self.timeout_sec)
+        if r.returncode:
+            msg = (r.stderr.strip().splitlines() or [f"код {r.returncode}"])[-1]
+            raise (VoiceSetupError if r.returncode == 2 else RuntimeError)(msg)
+        data = json.loads(r.stdout.strip().splitlines()[-1])
+        return TTSResult(sec=float(data["sec"]), words=data["words"])
+
+
+VOICES_TOOL_ENGINES = ("piper", "silero", "elevenlabs", "google", "salute", "yandex")
+
+
+class VoiceRouter:
+    """Выбирает движок по голосу «движок:имя»; голос без префикса — edge-tts."""
+
+    def __init__(self, config: dict, edge: TTSProvider | None = None):
+        self.edge = edge or EdgeTTSProvider()
+        self.tool_dir = Path(config.get("voices_tool") or "../Голоса для ИИ")
+
+    def synthesize(self, text: str, voice: str, out_path: Path) -> TTSResult:
+        engine, sep, name = voice.partition(":")
+        if not sep or engine == "edge":
+            return self.edge.synthesize(text, name if sep else voice, out_path)
+        if engine not in VOICES_TOOL_ENGINES:
+            raise VoiceSetupError(f"неизвестный движок голоса: {engine} (голос {voice})")
+        return VoicesToolProvider(engine, self.tool_dir).synthesize(text, name, out_path)
+
+
 TAIL_SEC = 0.3
 
 
@@ -66,10 +116,21 @@ def edge_sec(words: list[dict], probe_sec: float) -> float:
     return min(float(probe_sec), float(words[-1]["end"]) + TAIL_SEC)
 
 
-def pick_voice(config: dict, channel: str | None = None) -> str:
-    """Голос канала из config.yaml, если он задан, иначе общий русский."""
+def pick_voice(config: dict, channel: str | None = None, tl: dict | None = None) -> str:
+    """Голос, выбранный для ролика (timeline.json → voice), иначе голос канала из config.yaml,
+    иначе общий русский."""
+    if tl and tl.get("voice"):
+        return tl["voice"]
     voices = config["voices"]
     return voices.get(channel) or voices["ru"]
+
+
+def set_voice(run_dir: Path, voice: str) -> None:
+    """Запоминает голос ролика в timeline.json: повторные запуски озвучивают тем же голосом."""
+    tl = load_timeline(run_dir)
+    if tl.get("voice") != voice:
+        tl["voice"] = voice
+        save_timeline(run_dir, tl)
 
 
 def _hash(text: str, voice: str) -> str:
@@ -82,7 +143,7 @@ def synthesize_scenes(run_dir: Path, provider: TTSProvider, config: dict) -> Non
     try:
         tl = load_timeline(run_dir)
         config = effective_config(config, tl)
-        voice = pick_voice(config, tl.get("channel"))
+        voice = pick_voice(config, tl.get("channel"), tl)
         delay = config.get("retry_delay_sec", 1.0)
         for scene in iter_scenes(tl):
             audio = scene.get("audio") or {}
@@ -92,7 +153,7 @@ def synthesize_scenes(run_dir: Path, provider: TTSProvider, config: dict) -> Non
             if audio.get("text_hash") != digest or not path.exists() or audio.get("sec") is None:
                 text = scene["voiceover"].strip()
                 res = retry(lambda: provider.synthesize(text, voice, path),
-                            attempts=3, delay_sec=delay)
+                            attempts=3, delay_sec=delay, no_retry=(VoiceSetupError,))
                 scene["audio"] = {"path": rel, "sec": res.sec, "words": res.words, "text_hash": digest}
                 save_timeline(run_dir, tl)  # сбой сети не отменяет уже готовые сцены
         timed = compute_timings(tl, config["pause_sec"], config["render"]["card_sec"], config["render"]["fps"])
@@ -107,8 +168,12 @@ def synthesize_scenes(run_dir: Path, provider: TTSProvider, config: dict) -> Non
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
+    ap.add_argument("--voice", help="голос ролика «движок:имя», запоминается в timeline.json")
     args = ap.parse_args()
-    synthesize_scenes(Path(args.run), EdgeTTSProvider(), load_config())
+    if args.voice:
+        set_voice(Path(args.run), args.voice)
+    config = load_config()
+    synthesize_scenes(Path(args.run), VoiceRouter(config), config)
 
 
 if __name__ == "__main__":

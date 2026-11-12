@@ -148,3 +148,88 @@ def test_edge_provider_gives_up_on_silent_server(tmp_path, monkeypatch):
     _fake_edge(monkeypatch, "hang")
     with pytest.raises(asyncio.TimeoutError):
         EdgeTTSProvider(timeout_sec=0.05).synthesize("текст", "голос", tmp_path / "a.mp3")
+
+
+# ---------- голоса из «Голоса для ИИ» ----------
+
+from tools.tts import VoiceRouter, VoicesToolProvider, VoiceSetupError, set_voice  # noqa: E402
+
+
+class _Spy:
+    def __init__(self):
+        self.calls = []
+
+    def synthesize(self, text, voice, out_path):
+        self.calls.append(voice)
+        return types.SimpleNamespace(sec=1.0, words=[])
+
+
+def _fake_tool(tmp_path, body):
+    """Папка как «Голоса для ИИ»: .venv/bin/python и tts.py, который печатает body."""
+    tool = tmp_path / "voices_tool"
+    (tool / ".venv/bin").mkdir(parents=True)
+    (tool / ".venv/bin/python").symlink_to(sys.executable)
+    (tool / "tts.py").write_text(body, "utf-8")
+    return tool
+
+
+def test_router_plain_and_edge_prefix_go_to_edge(tmp_path):
+    spy = _Spy()
+    r = VoiceRouter({"voices_tool": str(tmp_path)}, edge=spy)
+    r.synthesize("т", "ru-RU-DmitryNeural", tmp_path / "a.mp3")
+    r.synthesize("т", "edge:ru-RU-SvetlanaNeural", tmp_path / "b.mp3")
+    assert spy.calls == ["ru-RU-DmitryNeural", "ru-RU-SvetlanaNeural"]
+
+
+def test_router_unknown_engine_is_setup_error(tmp_path):
+    with pytest.raises(VoiceSetupError):
+        VoiceRouter({}, edge=_Spy()).synthesize("т", "ttsmaker:70001", tmp_path / "a.mp3")
+
+
+def test_tool_provider_passes_args_and_reads_json(tmp_path):
+    tool = _fake_tool(tmp_path, (
+        "import json, sys\n"
+        "a = sys.argv[1:]\n"
+        "out = a[a.index('--out') + 1]\n"
+        "open(out, 'wb').write(b'x')\n"
+        "print('лог загрузки')\n"
+        "print(json.dumps({'sec': 1.5, 'words': [{'text': a[0] + ':' + a[a.index('--voice') + 1],"
+        " 'start': 0, 'end': 1}]}))\n"))
+    res = VoiceRouter({"voices_tool": str(tool)}).synthesize("текст", "piper:ru_RU-denis-medium",
+                                                             tmp_path / "v/a.mp3")
+    assert res.sec == 1.5 and res.words[0]["text"] == "piper:ru_RU-denis-medium"
+    assert (tmp_path / "v/a.mp3").exists()
+
+
+@pytest.mark.parametrize("code,error", [(2, VoiceSetupError), (1, RuntimeError)])
+def test_tool_provider_errors(tmp_path, code, error):
+    tool = _fake_tool(tmp_path, f"import sys\nprint('нет ключа', file=sys.stderr)\nsys.exit({code})\n")
+    with pytest.raises(error, match="нет ключа"):
+        VoicesToolProvider("elevenlabs", tool).synthesize("т", "v", tmp_path / "a.mp3")
+
+
+def test_missing_tool_is_setup_error(tmp_path):
+    with pytest.raises(VoiceSetupError):
+        VoicesToolProvider("piper", tmp_path / "нет").synthesize("т", "v", tmp_path / "a.mp3")
+
+
+def test_run_voice_overrides_channel_and_is_remembered(run_dir_two_scenes):
+    set_voice(run_dir_two_scenes, "silero:aidar")
+    p = FakeProvider()
+    synthesize_scenes(run_dir_two_scenes, p, load_config())
+    assert p.voices == ["silero:aidar"] * 2
+    synthesize_scenes(run_dir_two_scenes, p, load_config())
+    assert p.calls == 2
+
+
+class _SetupFails(FakeProvider):
+    def synthesize(self, text, voice, out_path):
+        self.calls += 1
+        raise VoiceSetupError("нет ключа")
+
+
+def test_setup_error_is_not_retried(run_dir_two_scenes):
+    p = _SetupFails()
+    with pytest.raises(VoiceSetupError):
+        synthesize_scenes(run_dir_two_scenes, p, {**load_config(), "retry_delay_sec": 0})
+    assert p.calls == 1

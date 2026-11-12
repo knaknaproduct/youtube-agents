@@ -74,6 +74,10 @@ runs/<канал>/<ГГГГ-ММ-ДД>-<слаг>/
 
 Только в `.env`, шаблон `.env.example`: `PIXABAY_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`. **Никогда не читай и не выводи .env**:
 наличие ключа проверяет `tools.doctor`. Платных API нет: озвучка через бесплатный edge-tts, фоны из бесплатной нормы Cloudflare Workers AI.
+Другие голоса (piper, silero, elevenlabs) — через папку `../Голоса для ИИ` (`voices_tool` в `config.yaml`):
+голос пишется `движок:имя`, каталог и ограничения в `../Голоса для ИИ/VOICES.md`. Голос ролика задаётся
+`--voice` у `tools.produce`/`tools.tts` и хранится в `timeline.json` → `voice` (поле `tools.tts`).
+Ключ ElevenLabs лежит в `.env` той папки, его тоже не читай.
 
 ## Модель агентов
 
