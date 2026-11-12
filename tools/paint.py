@@ -6,13 +6,15 @@ import hashlib
 import io
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Callable
 
 from tools.archive_search import load_refs
 from tools.backgrounds import QuotaError, cloudflare_image
-from tools.cast import cast_image, load_cast, mark_drawn
-from tools.common import iter_scenes, load_timeline
+from tools.cast import add_cast, cast_image, load_cast, mark_drawn, mark_pending
+from tools.common import iter_scenes, load_config, load_timeline
 
 STYLE = ("semi-realistic digital illustration, graphic novel style, soft shading, warm natural light, "
          "muted palette, detailed background, cinematic composition")
@@ -76,7 +78,41 @@ def cloudflare_engine(prompt: str, images: list[Path], seed: int, out: Path, con
     image.resize((w, h), Image.LANCZOS).save(out, "JPEG", quality=JPEG_QUALITY)
 
 
-ENGINES: dict[str, Engine] = {"cloudflare": cloudflare_engine}
+def mflux_cmd(prompt: str, images: list[Path], seed: int, out: Path, config: dict) -> list[str]:
+    """Команда mflux списком: пути с кириллицей и пробелами идут отдельными аргументами."""
+    p = config["paint"]
+    tool = "mflux-generate-flux2-edit" if images else "mflux-generate-flux2"
+    cmd = [str(Path(p["mflux_bin"]) / tool), "--model", str(p["local_model"]), "--base-model", "flux2-klein-4b",
+           "--width", str(p["width"]), "--height", str(p["height"]), "--steps", str(p["steps"]),
+           "--seed", str(seed), "--prompt", prompt, "--output", str(out)]
+    if images:
+        cmd += ["--image-paths"] + [str(i) for i in images]
+    return cmd
+
+
+def local_engine(prompt: str, images: list[Path], seed: int, out: Path, config: dict) -> None:
+    """Рисует на Mac через mflux: он пишет PNG, мы кладём JPEG."""
+    from PIL import Image
+
+    w, h = config["paint"]["width"], config["paint"]["height"]
+    png = Path(out).with_suffix(".png")
+    try:
+        try:
+            subprocess.run(mflux_cmd(prompt, images, seed, png, config), check=True)
+        except (subprocess.CalledProcessError, OSError) as e:
+            raise PaintFailed(f"mflux не нарисовал кадр: {e}") from e
+        if not png.exists():
+            raise PaintFailed("mflux не оставил файл")
+        try:
+            image = Image.open(png).convert("RGB")
+        except OSError as e:
+            raise PaintFailed(f"mflux оставил не картинку: {e}") from e
+        image.resize((w, h), Image.LANCZOS).save(out, "JPEG", quality=JPEG_QUALITY)
+    finally:
+        png.unlink(missing_ok=True)
+
+
+ENGINES: dict[str, Engine] = {"cloudflare": cloudflare_engine, "local": local_engine}
 
 
 def _records(path: Path) -> dict:
@@ -93,7 +129,11 @@ def _draw(fn: Engine, prompt: str, images: list[Path], seed: int, target: Path, 
     """Движок пишет в .part.jpg, на место файл встаёт только целым."""
     part = target.with_name(target.stem + ".part.jpg")
     part.unlink(missing_ok=True)
-    fn(prompt, images, seed, part, config)
+    try:
+        fn(prompt, images, seed, part, config)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
     os.replace(part, target)
 
 
@@ -199,3 +239,68 @@ def paint_run(run_dir: Path, engine: str, config: dict, chapter: str | None = No
             _write_records(jsonl, records)
         (report["drawn"] if run_one(sid, draw_scene) else report["failed"]).append(sid)
     return report
+
+
+def _scene_list(text: str) -> list[str]:
+    return [x.strip() for x in text.split(",") if x.strip()]
+
+
+def main(argv: list[str] | None = None, config: dict | None = None,
+         channels_root: Path = Path("channels")) -> int:
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Нарисовать кадры запуска и героев канала")
+    ap.add_argument("--run", help="папка запуска")
+    ap.add_argument("--engine", choices=sorted(ENGINES), help="cloudflare (норма в день) или local (mflux на Mac)")
+    which = ap.add_mutually_exclusive_group()
+    which.add_argument("--chapter", help="только эта глава")
+    which.add_argument("--scenes", type=_scene_list, help="только эти сцены через запятую: 2-3,2-7")
+    ap.add_argument("--channel", help="канал для --cast-new и --cast-redraw")
+    ap.add_argument("--cast-new", metavar="ID", help="завести героя (нарисуется при первом запуске с ним)")
+    ap.add_argument("--cast-redraw", metavar="ID", help="перерисовать героя и кадры этого запуска с ним")
+    ap.add_argument("--name")
+    ap.add_argument("--role", choices=["hero", "host"])
+    ap.add_argument("--description")
+    args = ap.parse_args(argv)
+
+    def fail(msg: str, code: int) -> int:
+        print(msg, file=sys.stderr)
+        return code
+
+    try:
+        cfg = config if config is not None else load_config()
+        if args.cast_new:
+            if not (args.channel and args.name and args.role and args.description):
+                return fail("для --cast-new нужны --channel, --name, --role и --description", 2)
+            add_cast(args.channel, args.cast_new, args.name, args.role, args.description, channels_root)
+            print(cast_image(args.channel, args.cast_new, channels_root))
+            return 0
+        if not (args.run and args.engine):
+            return fail("нужны --run и --engine", 2)
+        run_dir = Path(args.run)
+        if args.cast_redraw:
+            if not args.channel:
+                return fail("для --cast-redraw нужен --channel", 2)
+            mark_pending(args.channel, args.cast_redraw, channels_root)
+            jsonl = paint_path(run_dir, "x").parent / "paint.json"
+            records = _records(jsonl)
+            kept = {k: v for k, v in records.items() if args.cast_redraw not in (v.get("cast") or [])}
+            if kept != records:
+                _write_records(jsonl, kept)
+        if args.engine == "cloudflare":
+            from tools.backgrounds import _key
+            _key("CLOUDFLARE_ACCOUNT_ID")
+            _key("CLOUDFLARE_API_TOKEN")
+        report = paint_run(run_dir, args.engine, cfg, chapter=args.chapter, scenes=args.scenes,
+                           channels_root=channels_root)
+    except QuotaLeft as e:
+        return fail(f"осталось {e.left} кадров", 3)
+    except (RuntimeError, ValueError, OSError) as e:
+        return fail(str(e), 2)
+    if report["failed"]:
+        return fail("не удались сцены: " + ", ".join(report["failed"]), 4)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

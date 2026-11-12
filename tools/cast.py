@@ -68,3 +68,12 @@ def mark_drawn(channel: str, cid: str, engine: str, seed: int,
     rec["engine"] = engine
     rec["seed"] = seed
     _save(channel, data, root)
+
+
+def mark_pending(channel: str, cid: str, root: Path = Path("channels")) -> None:
+    """Героя надо нарисовать заново; старая картинка лежит, пока не придёт новая."""
+    data = load_cast(channel, root)
+    if cid not in data:
+        raise ValueError(f"героя {cid} нет в канале {channel}")
+    data[cid]["pending"] = True
+    _save(channel, data, root)

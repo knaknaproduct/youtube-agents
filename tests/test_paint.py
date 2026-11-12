@@ -9,7 +9,8 @@ from tools import paint
 from tools.backgrounds import QuotaError
 from tools.paint import PaintFailed, QuotaLeft
 
-CFG = {"background_model": "m1", "paint": {"width": 64, "height": 36}}
+CFG = {"background_model": "m1", "paint": {"width": 64, "height": 36, "mflux_bin": ".venv-mflux/bin",
+                                       "local_model": "m", "steps": 4}}
 
 
 class Fake:
@@ -140,6 +141,7 @@ def test_interrupted_frame_leaves_no_file_and_no_record(tmp_path):
         go(run, root, boom)
     assert not paint.paint_path(run, "1-1").exists()
     assert not (paint.paint_path(run, "x").parent / "paint.json").exists()
+    assert not list(paint.paint_path(run, "x").parent.glob("*.part*"))
     fake = Fake()
     assert go(run, root, fake)["drawn"] == ["1-1"]
     assert not list(paint.paint_path(run, "x").parent.glob("*.part*"))
@@ -149,3 +151,93 @@ def test_failed_local_frame_does_not_stop_others(tmp_path):
     run, root = make(tmp_path, scene_ids=("1-1", "1-2", "1-3"))
     rep = go(run, root, Fake(fail={2: PaintFailed("память")}))
     assert rep["failed"] == ["1-2"] and rep["drawn"] == ["1-1", "1-3"]
+
+
+def test_mflux_cmd_with_refs_uses_edit_and_keeps_cyrillic_paths(tmp_path):
+    cfg = {"paint": {"width": 1024, "height": 576, "mflux_bin": ".venv-mflux/bin",
+                     "local_model": "Runpod/FLUX.2-klein-4B-mflux-4bit", "steps": 4}}
+    a = tmp_path / "Клод Код" / "a.jpg"
+    b = tmp_path / "b.jpg"
+    cmd = paint.mflux_cmd("a prompt", [a, b], 7, tmp_path / "o.png", cfg)
+    assert cmd[0].endswith("mflux-generate-flux2-edit")
+    i = cmd.index("--image-paths")
+    assert cmd[i + 1:i + 3] == [str(a), str(b)]
+    assert cmd[cmd.index("--model") + 1] == "Runpod/FLUX.2-klein-4B-mflux-4bit"
+    assert cmd[cmd.index("--base-model") + 1] == "flux2-klein-4b"
+    assert cmd[cmd.index("--seed") + 1] == "7" and cmd[cmd.index("--steps") + 1] == "4"
+    assert cmd[cmd.index("--prompt") + 1] == "a prompt"
+    assert cmd[cmd.index("--output") + 1] == str(tmp_path / "o.png")
+
+
+def test_mflux_cmd_without_refs_uses_generate(tmp_path):
+    cfg = {"paint": {"width": 1024, "height": 576, "mflux_bin": ".venv-mflux/bin",
+                     "local_model": "m", "steps": 4}}
+    cmd = paint.mflux_cmd("p", [], 1, tmp_path / "o.png", cfg)
+    assert cmd[0].endswith("mflux-generate-flux2") and "--image-paths" not in cmd
+    assert cmd[cmd.index("--width") + 1] == "1024" and cmd[cmd.index("--height") + 1] == "576"
+
+
+def test_local_engine_nonzero_exit_is_paint_failed(tmp_path, monkeypatch):
+    import subprocess
+
+    def boom(cmd, check):
+        raise subprocess.CalledProcessError(1, cmd)
+
+    monkeypatch.setattr(paint.subprocess, "run", boom)
+    with pytest.raises(PaintFailed):
+        paint.local_engine("p", [], 1, tmp_path / "o.part.jpg", CFG)
+
+
+def test_local_engine_converts_png_to_jpg(tmp_path, monkeypatch):
+    def ok(cmd, check):
+        Image.new("RGB", (10, 10), (5, 5, 5)).save(cmd[cmd.index("--output") + 1], "PNG")
+
+    monkeypatch.setattr(paint.subprocess, "run", ok)
+    out = tmp_path / "o.part.jpg"
+    paint.local_engine("p", [], 1, out, CFG)
+    assert Image.open(out).size == (64, 36) and not list(tmp_path.glob("*.png"))
+
+
+def test_main_exit_codes(monkeypatch, capsys, tmp_path):
+    rep = {"drawn": ["1-1"], "skipped": [], "failed": [], "left": 0}
+    monkeypatch.setattr(paint, "paint_run", lambda *a, **k: rep)
+    base = ["--run", str(tmp_path), "--engine", "local"]
+    assert paint.main(base, config=CFG) == 0
+    rep = {"drawn": [], "skipped": [], "failed": ["2-3", "2-4"], "left": 0}
+    assert paint.main(base, config=CFG) == 4
+    assert "2-3" in capsys.readouterr().err
+    def quota(*a, **k):
+        raise QuotaLeft(3)
+    monkeypatch.setattr(paint, "paint_run", quota)
+    assert paint.main(base, config=CFG) == 3
+    assert "осталось 3 кадров" in capsys.readouterr().err
+    monkeypatch.undo()
+    monkeypatch.delenv("CLOUDFLARE_ACCOUNT_ID", raising=False)
+    monkeypatch.delenv("CLOUDFLARE_API_TOKEN", raising=False)
+    monkeypatch.setattr("tools.backgrounds.read_dotenv_key", lambda name: "")
+    assert paint.main(["--run", str(tmp_path), "--engine", "cloudflare"], config=CFG) == 2
+    assert "CLOUDFLARE" in capsys.readouterr().err
+
+
+def test_cast_new_cli_adds_pending(tmp_path, capsys):
+    root = tmp_path / "channels"
+    code = paint.main(["--channel", "history", "--cast-new", "zhenya", "--name", "Женя",
+                       "--role", "hero", "--description", "рыжий"], config=CFG, channels_root=root)
+    assert code == 0
+    data = yaml.safe_load((root / "history" / "cast" / "cast.yaml").read_text("utf-8"))
+    assert data["zhenya"]["pending"] is True
+    assert str(root / "history" / "cast" / "zhenya.jpg") in capsys.readouterr().out
+
+
+def test_cast_redraw_marks_scenes_for_repaint(tmp_path, monkeypatch):
+    run, root = make(tmp_path, scene_ids=("1-1", "1-2"), extra={"1-2": {"cast": ["boss"]}})
+    fake = Fake()
+    go(run, root, fake)
+    n = len(fake.calls)
+    monkeypatch.setitem(paint.ENGINES, "fake", fake)
+    code = paint.main(["--channel", "history", "--cast-redraw", "zhenya", "--run", str(run),
+                       "--engine", "fake"], config=CFG, channels_root=root)
+    assert code == 0
+    # герой + сцена 1-1; сцена 1-2 без него остаётся
+    assert len(fake.calls) == n + 2
+    assert "pending" not in yaml.safe_load((root / "history" / "cast" / "cast.yaml").read_text("utf-8"))["zhenya"]
