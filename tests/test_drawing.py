@@ -325,3 +325,34 @@ def test_sheets_for_one_chapter_and_for_fixes(tmp_path):
     assert [p.name for p in make_sheets(run, scenes=["1-2", "2-1"])] == ["fix_01.jpg"]
     with pytest.raises(ValueError):
         make_sheets(run, chapter="7")
+
+
+def _painted(**over):
+    spec = {"painting": {"prompt": "площадь утром", "cast": ["hero"], "refs": []}, "items": []}
+    spec.update(over)
+    return spec
+
+
+def test_painting_spec_errors():
+    half = lambda text, size: len(text) * size * 0.5
+    assert check_spec(_painted(), half) == []
+    assert check_spec(_painted(painting={"prompt": "  "}), half)
+    assert check_spec(_painted(panels=[{"title": "1", "items": []}]), half)
+    assert check_spec(_painted(background="plain"), half)
+    assert check_spec(_painted(items=[{"kind": "hero", "x": 500, "y": 900, "scale": 1}]), half)
+    assert check_spec(_painted(painting={"prompt": "сцена", "cast": ["a", "b", "c"], "refs": ["d", "e"]}), half)
+
+
+def test_painting_picture_replaces_background(tmp_path):
+    pic = tmp_path / "scene.jpg"
+    Image.new("RGB", (64, 36), "#336699").save(pic)
+    svg = compile_svg(_painted(), "Neucha", picture=pic)
+    assert "data:image/jpeg;base64," in svg and "backgrounds/plain" not in svg
+    ET.fromstring(svg)
+
+
+def test_painting_without_picture_is_clear_error(tmp_path):
+    with pytest.raises(ValueError, match="python3 -m tools.paint"):
+        compile_svg(_painted(), "Neucha")
+    with pytest.raises(ValueError, match="python3 -m tools.paint"):
+        compile_svg(_painted(), "Neucha", picture=tmp_path / "нет.jpg")

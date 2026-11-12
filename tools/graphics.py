@@ -21,6 +21,7 @@ from matplotlib.ticker import FuncFormatter
 from tools.channels import FONT_DIR, load_style
 from tools.common import effective_config, effective_style, find_scene, iter_scenes, load_config, load_timeline, save_timeline, write_status
 from tools.drawing import library_digest, render_drawing
+from tools.paint import paint_path
 from tools.geo import GEO_FILE, largest_ring, load_countries, ring_box
 
 WIDTH, HEIGHT, FPS = 1920, 1080, 30
@@ -276,9 +277,19 @@ def render_run(run_dir: Path, config: dict) -> list[Path]:
             kind = visual["type"]
             if kind == "drawing":
                 name = f"drawing_{scene['id']}.png"
-                digest = _digest(visual["spec"], config["drawing_font"], library_digest(visual["spec"]))
+                picture = None
+                parts = [visual["spec"], config["drawing_font"], library_digest(visual["spec"])]
+                if visual["spec"].get("painting"):
+                    picture = paint_path(run_dir, scene["id"])
+                    if not picture.is_file():
+                        raise RuntimeError(f"сцена {scene['id']}: нет рисунка, запусти python3 -m tools.paint --run \"{run_dir}\"")
+                    parts.append(hashlib.sha256(picture.read_bytes()).hexdigest())
+                digest = _digest(*parts)
                 if not fresh(name, digest):
-                    render_drawing(visual["spec"], config["drawing_font"], folder / name)
+                    if picture is None:
+                        render_drawing(visual["spec"], config["drawing_font"], folder / name)
+                    else:
+                        render_drawing(visual["spec"], config["drawing_font"], folder / name, picture=picture)
                     done(name, digest)
                 visual.update(path=f"assets/graphics/{name}", source="generated")
                 continue

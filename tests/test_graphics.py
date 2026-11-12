@@ -323,3 +323,48 @@ def test_set_drawings_assigns_whole_chapter_and_keeps_charts(tmp_path, capsys):
 def test_set_drawings_unknown_chapter(tmp_path, capsys):
     assert graphics.main(["--run", str(_chapter_run(tmp_path)), "--set-drawings", "9"]) == 2
     assert "главы 9" in capsys.readouterr().err
+
+
+def _painted_run(tmp_path):
+    run = tmp_path / "run"
+    (run / "assets" / "graphics").mkdir(parents=True)
+    spec = {"painting": {"prompt": "площадь", "cast": [], "refs": []}, "items": []}
+    tl = {"channel": "history", "chapters": [{"id": 2, "title": "Глава", "scenes": [
+        {"id": "2-3", "voiceover": "Реплика", "visual": {"type": "drawing", "spec": spec}}]}]}
+    (run / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False), "utf-8")
+    return run
+
+
+def _put_picture(run, data):
+    path = run / "assets" / "images" / "paint" / "2-3.jpg"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+def test_render_run_painted_drawing_redraws_when_picture_changes(tmp_path, monkeypatch):
+    run = _painted_run(tmp_path)
+    calls = []
+
+    def draw(spec, font, out, picture=None):
+        calls.append(picture)
+        out.write_bytes(b"png")
+        return out
+
+    monkeypatch.setattr(graphics, "render_card", lambda *a: a[-1].write_bytes(b"card"))
+    monkeypatch.setattr(graphics, "render_drawing", draw)
+    _put_picture(run, b"one")
+    render_run(run, _cfg())
+    render_run(run, _cfg())
+    assert len(calls) == 1 and calls[0] == run / "assets" / "images" / "paint" / "2-3.jpg"
+    _put_picture(run, b"two")
+    render_run(run, _cfg())
+    assert len(calls) == 2
+
+
+def test_render_run_painted_drawing_without_picture_names_tools_paint(tmp_path, monkeypatch):
+    run = _painted_run(tmp_path)
+    monkeypatch.setattr(graphics, "render_card", lambda *a: a[-1].write_bytes(b"card"))
+    with pytest.raises(RuntimeError, match=r"сцена 2-3: нет рисунка.*python3 -m tools\.paint --run"):
+        render_run(run, _cfg())
+    status = run / "status.json"
+    assert not status.exists() or "нет рисунка" in status.read_text("utf-8")

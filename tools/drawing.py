@@ -61,6 +61,8 @@ MOODS = ("neutral", "shock", "sad", "happy", "smug")
 HATS = ("crown", "helmet", "hood", "cap", "fedora", "ushanka")
 OUTFITS = ("tunic", "suit")  # туника для старых эпох, костюм для XX века
 ITEM_KINDS = ("hero", "person", "crowd", "prop", "bubble", "board", "svg")
+PAINT_ITEM_KINDS = ("bubble", "board", "prop", "svg")  # у рисованного кадра фигур нет: героев рисует нейросеть
+MAX_PAINT_IMAGES = 4  # образцов на кадр: cast + refs
 
 CROWD_ROWS = ((710, .34, 15), (790, .44, 12), (880, .56, 10), (985, .72, 8))
 CROWD_TUNICS = ("#b5533c", "#3f6b8f", "#6b8e4e", "#c49a3a", "#7c5a99", "#6d4c33", "#a3a3a3")
@@ -385,19 +387,31 @@ def _panels(panels: list, root: Path, outfit: str = "tunic") -> tuple[str, str]:
     return "".join(drawing), "".join(text)
 
 
-def compile_svg(spec: dict, font: str, root: Path = LIBRARY) -> str:
-    picture = ""
+def _painting(picture: Path | None) -> str:
+    """Нарисованная сцена на весь кадр, как картинка-фон."""
+    if picture is None or not Path(picture).is_file():
+        raise ValueError("нет рисунка сцены: запусти python3 -m tools.paint")
+    data = base64.b64encode(Path(picture).read_bytes()).decode("ascii")
+    return (f'<image href="data:image/jpeg;base64,{data}" width="{FRAME_W}" height="{FRAME_H}" '
+            'preserveAspectRatio="xMidYMid slice"/>')
+
+
+def compile_svg(spec: dict, font: str, root: Path = LIBRARY, picture: Path | None = None) -> str:
     outfit = spec.get("outfit", "tunic")
-    if spec.get("panels"):
+    picture_svg = ""
+    if spec.get("painting"):
+        picture_svg = _painting(picture)
+        drawing, text = _items(spec.get("items"), root, outfit)
+    elif spec.get("panels"):
         drawing, text = _panels(spec["panels"], root, outfit)
     else:
-        picture, back = _background(root, spec.get("background", "plain"))
+        picture_svg, back = _background(root, spec.get("background", "plain"))
         body, text = _items(spec.get("items"), root, outfit)
         drawing = back + body
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{FRAME_W}" height="{FRAME_H}" viewBox="0 0 {FRAME_W} {FRAME_H}"><defs>
 <filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter>
 <filter id="paper"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="3"/><feColorMatrix values="0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.15  0 0 0 0.09 0"/></filter>
-</defs><rect width="{FRAME_W}" height="{FRAME_H}" fill="{PAPER}"/>{picture}
+</defs><rect width="{FRAME_W}" height="{FRAME_H}" fill="{PAPER}"/>{picture_svg}
 <g filter="url(#ink)" stroke-linejoin="round" stroke-linecap="round">{drawing}</g>
 <g font-family="{_attr(font)}" fill="{INK}">{text}</g>
 <rect width="{FRAME_W}" height="{FRAME_H}" filter="url(#paper)"/></svg>'''
@@ -407,8 +421,9 @@ def _used_files(spec: dict, root: Path) -> list[Path]:
     root = Path(root)
     used = []
     for block in spec.get("panels") or [spec]:
-        name = block.get("background", "plain")
-        used += [root / "backgrounds" / f"{name}.jpg", root / "backgrounds" / f"{name}.svg"]
+        if not block.get("painting"):
+            name = block.get("background", "plain")
+            used += [root / "backgrounds" / f"{name}.jpg", root / "backgrounds" / f"{name}.svg"]
         used += [root / "props" / f"{i['name']}.svg" for i in block.get("items") or [] if i.get("kind") == "prop"]
     return sorted(p for p in set(used) if p.is_file())
 
@@ -470,8 +485,8 @@ def render_png(svg: str, out: Path, attempts: int = 3) -> Path:
     return out
 
 
-def render_drawing(spec: dict, font: str, out: Path) -> Path:
-    return render_png(compile_svg(spec, font), out)
+def render_drawing(spec: dict, font: str, out: Path, picture: Path | None = None) -> Path:
+    return render_png(compile_svg(spec, font, picture=picture), out)
 
 
 def text_measure(font_file: str) -> Callable[[str, int], float]:
@@ -598,8 +613,30 @@ def _background_errors(name: str, root: Path) -> list[str]:
     return []
 
 
+def _painting_errors(spec: dict, measure, root: Path) -> list[str]:
+    painting = spec["painting"]
+    errs = []
+    if not isinstance(painting, dict) or not str(painting.get("prompt") or "").strip():
+        errs.append("painting: пустое описание сцены (prompt)")
+    if spec.get("panels"):
+        errs.append("painting: нельзя вместе с panels")
+    if "background" in spec:
+        errs.append("painting: нельзя вместе с background, фоном служит рисунок")
+    for item in spec.get("items") or []:
+        if item.get("kind") not in PAINT_ITEM_KINDS:
+            errs.append(f"painting: элемент {item.get('kind')!r} не годится, можно {', '.join(PAINT_ITEM_KINDS)}")
+    if isinstance(painting, dict):
+        count = len(painting.get("cast") or []) + len(painting.get("refs") or [])
+        if count > MAX_PAINT_IMAGES:
+            errs.append(f"painting: образцов {count}, можно не больше {MAX_PAINT_IMAGES} (cast и refs вместе)")
+    return errs + _items_errors([i for i in spec.get("items") or [] if i.get("kind") in PAINT_ITEM_KINDS], measure, root)
+
+
 def check_spec(spec: dict, measure: Callable[[str, int], float], root: Path = LIBRARY) -> list[str]:
     """Брак, который видно по описанию, без рисования."""
+    if spec.get("painting") is not None:
+        outfit = spec.get("outfit")
+        return ([f"неизвестно: одежда {outfit!r}"] if outfit and outfit not in OUTFITS else []) + _painting_errors(spec, measure, root)
     outfits = [spec.get("outfit")] + [p.get("outfit") for p in spec.get("panels") or []]
     errs = [f"неизвестно: одежда {o!r}" for o in outfits if o and o not in OUTFITS]
     if spec.get("panels"):
