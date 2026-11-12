@@ -235,7 +235,94 @@ def render_map(spec: dict, style: dict, sec: float, out: Path) -> Path:
     return _animate(draw, style, sec, out)
 
 
-RENDERERS = {"chart": render_chart, "timeline": render_timeline, "map": render_map}
+NUMBER_FIT = 0.86   # доля ширины кадра, в которую должна влезать цифра
+
+
+def _fit_size(text: str, font: FontProperties, size: float, max_frac: float = NUMBER_FIT) -> float:
+    """Уменьшает кегль, пока текст шире max_frac ширины кадра."""
+    fig = Figure(figsize=(WIDTH / 100, HEIGHT / 100), dpi=100)
+    canvas = FigureCanvasAgg(fig)
+    renderer = canvas.get_renderer()
+    limit = WIDTH * max_frac
+    while size > 10:
+        probe = fig.text(0, 0, text, fontproperties=font, fontsize=size)
+        width = probe.get_window_extent(renderer=renderer).width
+        probe.remove()
+        if width <= limit:
+            break
+        size -= 2
+    return size
+
+
+def _need(spec: dict, *keys: str) -> None:
+    for key in keys:
+        if spec.get(key) in (None, ""):
+            raise ValueError(f"карточка цифры: нет поля {key}")
+
+
+def render_number(spec: dict, style: dict, sec: float, out: Path) -> Path:
+    """Крупная цифра: single (value), change (from -> to) или pair (left | right)."""
+    kind = spec.get("kind")
+    if kind not in ("single", "change", "pair"):
+        raise ValueError(f"карточка цифры: неизвестный или пустой kind: {kind!r} (single, change или pair)")
+    _need(spec, "label")
+    if kind == "single":
+        _need(spec, "value")
+    elif kind == "change":
+        _need(spec, "from", "to")
+    else:
+        for side in ("left", "right"):
+            pair = spec.get(side)
+            if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                raise ValueError(f"карточка цифры: {side} должно быть [число, подпись]")
+    font = channel_font(style)
+    big = _hex(style.get("alarm", "B03A2E") if spec.get("alarm") else style["accent"])
+    muted = _hex(style.get("muted") or style["text"])
+    text = _hex(style["text"])
+    rise = 20 / HEIGHT
+    note = str(spec.get("note") or "")
+    source = str(spec.get("source_label") or "")
+    label = str(spec["label"])
+
+    if kind == "single":
+        value = str(spec["value"])
+        size = _fit_size(value, font, 220)
+    elif kind == "change":
+        old, new = str(spec["from"]), str(spec["to"])
+        size = _fit_size(new, font, 220)
+        old_size = _fit_size(old, font, 110)
+    else:
+        sides = [(str(spec[k][0]), str(spec[k][1])) for k in ("left", "right")]
+        size = min(_fit_size(n, font, 190, 0.40) for n, _ in sides)
+
+    def ramp(t: float, delay: float = 0.0) -> float:
+        return max(0.0, min(1.0, (t - delay) / (1 - delay)))
+
+    def put(fig: Figure, x: float, y: float, s: str, color: str, fs: float, a: float, **kw) -> None:
+        fig.text(x, y - rise * (1 - a), s, color=color, fontproperties=font, fontsize=fs,
+                 ha="center", va="center", alpha=a, **kw)
+
+    def draw(fig: Figure, t: float) -> None:
+        a = ramp(t)
+        put(fig, 0.5, 0.82, textwrap.fill(label, 40), muted, 40, a)
+        if kind == "single":
+            put(fig, 0.5, 0.5, value, big, size, a)
+        elif kind == "change":
+            put(fig, 0.5, 0.64, old, muted, old_size, a)
+            put(fig, 0.5, 0.36, new, big, size, ramp(t, 0.5))
+        else:
+            for x, (number, caption) in zip((0.27, 0.73), sides):
+                put(fig, x, 0.52, number, big, size, a)
+                put(fig, x, 0.30, textwrap.fill(caption, 22), text, 36, a)
+        if note:
+            put(fig, 0.5, 0.14 if kind != "pair" else 0.16, textwrap.fill(note, 60), text if kind != "pair" else muted, 34, a)
+        if source:
+            fig.text(0.5, 0.04, source, color=muted, fontproperties=font, fontsize=24, ha="center", va="center", alpha=a)
+
+    return _animate(draw, style, sec, out, CARD_ANIM_SEC)
+
+
+RENDERERS = {"chart": render_chart, "timeline": render_timeline, "map": render_map, "number": render_number}
 
 
 def _digest(*parts) -> str:
@@ -360,7 +447,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Заставки, карты, графики и таймлайны запуска")
     ap.add_argument("--run", required=True)
     ap.add_argument("--set", metavar="SCENE", help="назначить сцене графику вместо рисования")
-    ap.add_argument("--type", choices=sorted([*RENDERERS, "drawing"]), help="с --set: map, chart, timeline или drawing")
+    ap.add_argument("--type", choices=sorted([*RENDERERS, "drawing"]), help="с --set: map, chart, timeline, number или drawing")
     ap.add_argument("--spec-file", help="с --set: JSON с параметрами рисунка")
     ap.add_argument("--data-source", default="", help="с --set: ссылка на источник данных из sources.md")
     ap.add_argument("--set-drawings", metavar="CHAPTER",

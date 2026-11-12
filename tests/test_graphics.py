@@ -8,7 +8,7 @@ import tools.graphics as graphics
 from tests.helpers import needs_ffmpeg
 from tools.channels import load_style
 from tools.common import load_config, load_timeline
-from tools.graphics import channel_font, render_card, render_chart, render_map, render_run, render_timeline
+from tools.graphics import channel_font, render_card, render_chart, render_map, render_number, render_run, render_timeline
 from tools.probe import probe_video
 
 style = load_style("science")
@@ -368,3 +368,53 @@ def test_render_run_painted_drawing_without_picture_names_tools_paint(tmp_path, 
         render_run(run, _cfg())
     status = run / "status.json"
     assert not status.exists() or "нет рисунка" in status.read_text("utf-8")
+
+
+NUMBERS = {
+    "single": {"kind": "single", "label": "Средний чек", "value": "1 840 000 ₽", "note": "за год"},
+    "change": {"kind": "change", "label": "Выручка", "from": "120 млн", "to": "480 млн", "note": "за пять лет"},
+    "pair": {"kind": "pair", "label": "До и после", "left": ["12", "дней"], "right": ["3", "дня"]},
+}
+
+
+def _last_frame(clip, tmp_path):
+    import subprocess
+    from PIL import Image
+    png = tmp_path / "last.png"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-sseof", "-0.2", "-i", str(clip),
+                    "-frames:v", "1", "-update", "1", str(png)], check=True)
+    return Image.open(png).convert("RGB")
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("kind", ["single", "change", "pair"])
+def test_number_kinds_render(tmp_path, kind):
+    _exact(render_number(NUMBERS[kind], style, 2, tmp_path / "n.mp4"), 2)
+
+
+@needs_ffmpeg
+def test_number_alarm_uses_alarm_color(tmp_path):
+    spec = {"kind": "single", "label": "Потери", "value": "-47%", "alarm": True}
+    img = _last_frame(render_number(spec, style, 2, tmp_path / "n.mp4"), tmp_path)
+    import numpy as np
+    near = int((np.abs(np.asarray(img, dtype=int) - (0xB0, 0x3A, 0x2E)).max(axis=2) < 40).sum())
+    assert near > 2000
+
+
+@needs_ffmpeg
+def test_long_number_fits_frame(tmp_path):
+    spec = {"kind": "single", "label": "Много", "value": "9" * 30}
+    img = _last_frame(render_number(spec, style, 2, tmp_path / "n.mp4"), tmp_path)
+    bg = img.getpixel((0, 540))
+    for x in (0, 1, 2, 1917, 1918, 1919):
+        for y in range(300, 760, 20):
+            assert all(abs(a - b) < 12 for a, b in zip(img.getpixel((x, y)), bg))
+
+
+def test_unknown_number_kind_is_error(tmp_path):
+    with pytest.raises(ValueError, match="kind"):
+        render_number({"kind": "triple", "label": "x"}, style, 2, tmp_path / "n.mp4")
+    with pytest.raises(ValueError, match="kind"):
+        render_number({"label": "x"}, style, 2, tmp_path / "n.mp4")
+    with pytest.raises(ValueError, match="value"):
+        render_number({"kind": "single", "label": "x"}, style, 2, tmp_path / "n.mp4")
