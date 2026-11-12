@@ -71,7 +71,9 @@ model: sonnet
   `python3 -m tools.archive_search "Haval Jolion" --run "RUN" --ref haval_jolion --pick ID`.
   Лицензии: общественное достояние, CC0, CC BY. Образец без записи в `refs.json` не годится.
 - Цифра крупно (цена, процент, срок): карточка вместо картины,
-  `python3 -m tools.graphics --run "RUN" --set 2-4 --type number --spec-file "RUN/assets/graphics/specs/2-4.json" --data-source "<url из sources.md>"`.
+  `python3 -m tools.graphics --run "RUN" --set 2-4 --type number --spec-file "RUN/assets/graphics/specs/2-4.number.json" --data-source "<url из sources.md>"`.
+  Карточки назначай до `--set-drawings`. Описание карточки: `{"kind": "single", "label": "...", "value": "1 840 000 ₽", "note": "..."}`;
+  `change` вместо `value` берёт `from` и `to`, `pair` — `left` и `right` вида `["число", "подпись"]`; `"alarm": true` красит цифру тревожным цветом.
   Данные только из `RUN/sources.md`.
 
 Закончив описания, `python3 -m tools.validate --run "RUN" --stage visuals` и исправь свои сцены.

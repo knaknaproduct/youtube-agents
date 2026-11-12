@@ -46,7 +46,7 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 | `script waiting_human` | СТОП 3 |
 | `script done`, в `timeline.json` пустой `music` | раздел 4 |
 | музыка есть, нет `visuals waiting_human` и `visuals done` | раздел 5; главы, где у каждой сцены есть `visual.spec`, пропусти |
-| `visuals waiting_human` | СТОП 4, листы из `RUN/assets/graphics/sheets/` |
+| `visuals waiting_human` | СТОП 4, листы из `RUN/assets/graphics/sheets/`; если пояснение «норма Cloudflare» — снова вопрос шага 4 (код 3) раздела 5 |
 | `visuals done` или запуск без формата с готовым видеорядом, нет `final.mp4` | раздел 6 |
 | есть `final.mp4`, нет `qa.md` | раздел 8 |
 | есть `qa.md`, нет `youtube/metadata.md` | раздел 9 |
@@ -140,14 +140,15 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
      `visuals failed "<пояснение>"`, остановись.
    - **3**: кончилась норма Cloudflare, команда печатает «осталось N кадров». **Всегда спрашивай
      пользователя:** ждать сброса в 03:00 по Москве (потом повторить ту же команду) или дорисовать сейчас
-     на Mac (`--engine local`). Сам движок не переключай. Уже нарисованное не переделывается.
+     на Mac (`--engine local`). Сам движок не переключай. Уже нарисованное не переделывается. Пока ждёшь
+     ответа, статус `visuals waiting_human "норма Cloudflare"`.
    - **4**: часть кадров не удалась на Mac, команда печатает список сцен. Покажи его и предложи повторить
      только их: `python3 -m tools.paint --run "RUN" --engine local --scenes <сцены>`.
 5. `python3 -m tools.graphics --run "RUN"`, затем `python3 -m tools.drawing --run "RUN" --sheets`.
 6. **Проход 2.** Вызови **illustrator** по главам: проход «проверка», движок из шага 3. Он смотрит листы
    по «Планке качества» и перерисовывает 1–3 сцены через `--scenes`; больше брака вернёт списком, тогда
    перерисуй их сам тем же `tools.paint` и повтори шаги 5–6 для этих сцен.
-7. Лист новых героев канала: `python3 -m tools.drawing --run "RUN" --cast CHANNEL` (файл
+7. Лист новых героев канала: `python3 -m tools.drawing --run "RUN" --cast CHANNEL --ids <новые id>` (файл
    `RUN/assets/graphics/sheets/cast_CHANNEL.jpg`). Покажи его на СТОПе 4 вместе с листами кадров.
 
 На СТОПе 4 правка героя это `python3 -m tools.paint --channel CHANNEL --cast-redraw ID --run "RUN" --engine ENGINE`:
@@ -155,7 +156,9 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 
 **СТОП 4: утверждение кадров.** Статус `visuals waiting_human "утверждение кадров"`. Покажи листы
 `sheet_*.jpg` из `RUN/assets/graphics/sheets/`. **Жди «ок» или номера сцен с правками.** Правки — illustrator для этих
-сцен, затем шаги 2–4. После «ок» статус `visuals done "утверждены"`, переходи к разделу 6.
+сцен, затем шаги 2–4. В `painted-story` вместо этого: illustrator (проход «описания») для этих сцен,
+`tools.validate --stage visuals`, `tools.paint --run "RUN" --engine ENGINE --scenes <сцены>`, `tools.graphics --run "RUN"`,
+`tools.drawing --run "RUN" --sheets --scenes <сцены>`. После «ок» статус `visuals done "утверждены"`, переходи к разделу 6.
 
 **Без формата:**
 
@@ -175,7 +178,8 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 4. Клип короче реплики — visual-planner для этих сцен, затем шаг 5.2–5.3 и снова этот раздел, до 3
    кругов. Реплика длиннее 15 секунд — scriptwriter разбивает сцену, затем шаг 3 раздела 3 и раздел 6.
    **С форматом** шаг другой. Реплика длиннее лимита в 8 секунд — scriptwriter разбивает сцену, затем шаг 3
-   раздела 3 и **illustrator** только для новых сцен, шаги 2–4 раздела 5, СТОП 4 только по новым кадрам и снова
+   раздела 3 и **illustrator** только для новых сцен, шаги 2–4 раздела 5 (в `painted-story` — цепочка правок СТОПа 4
+   с `tools.paint --scenes`), СТОП 4 только по новым кадрам и снова
    этот раздел. Клипов у рисунков нет, visual-planner не вызывай.
 
 ## 7. Отдельные шаги
