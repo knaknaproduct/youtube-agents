@@ -10,13 +10,14 @@ from tools.archive_search import _allowed, load_refs
 from tools.cast import load_cast
 from tools.common import effective_config, iter_scenes, load_config, load_timeline
 from tools.drawing import check_spec, text_measure
+from tools.line import check_line_spec
 from tools.licenses import check_music, parse_licenses
 from tools.probe import clip_duration, probe_video, stream_seconds
 from tools.timing import estimate_sec
 
 STAGES = ("script", "visuals", "tts", "render")
 FILE_TYPES = ("stock", "archive")
-GENERATED_TYPES = ("map", "chart", "timeline", "drawing", "number")
+GENERATED_TYPES = ("map", "chart", "timeline", "drawing", "number", "line")
 SOURCED_TYPES = ("chart", "timeline", "number")
 VISUAL_TYPES = FILE_TYPES + GENERATED_TYPES
 LONG_VIDEO_SEC = 600
@@ -27,6 +28,8 @@ MAX_AV_DIFF_SEC = 0.1
 
 def allowed_visuals(config: dict) -> tuple[str, ...]:
     """Типы кадров в запуске с форматом."""
+    if config.get("line"):
+        return ("line", "number", "map", "chart", "timeline")
     if not config.get("graphics"):
         return ("drawing",)
     return ("drawing", "number", "map", "chart", "timeline") if config.get("painting") else ("drawing", "map", "chart", "timeline")
@@ -151,6 +154,10 @@ def _drawings(tl: dict, cfg: dict, run_dir: Path | None = None, channels_root: P
     measure = None
     for sc in iter_scenes(tl):
         v = sc.get("visual") or {}
+        if v.get("type") == "line" and v.get("spec"):
+            errs += [f"scene {sc.get('id')}: {e}" for e in check_line_spec(v["spec"], sc.get("voiceover") or "")]
+            owners.setdefault(json.dumps(v["spec"], sort_keys=True), []).append(sc.get("id"))
+            continue
         if v.get("type") != "drawing" or not v.get("spec"):
             continue
         measure = measure or text_measure(cfg["drawing_font_file"])

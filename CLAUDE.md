@@ -10,7 +10,7 @@ H.264/AAC) и материалы для ручной публикации. Че�
 
 ## Команды
 
-- `/make-video --channel <канал> [--format stickman-joke|stickman-mystery|painted-story] [--narrator friend|ironist|storyteller] [--target-sec N] <задача>` — полный цикл (`.claude/skills/make-video/`).
+- `/make-video --channel <канал> [--format stickman-joke|stickman-mystery|painted-story|line-story] [--narrator friend|ironist|storyteller] [--target-sec N] <задача>` — полный цикл (`.claude/skills/make-video/`).
 - `/make-video --resume "RUN"` — продолжить с места остановки по `status.json`, лучше в новом разговоре.
 - `python3 -m tools.doctor` — проверка установки.
 - `python3 -m tools.validate --run "RUN" --stage topics|script|visuals|tts|render [--final]`
@@ -21,6 +21,7 @@ H.264/AAC) и материалы для ручной публикации. Че�
 - `python3 -m tools.geo --download` — данные для карт.
 - `python3 -m tools.backgrounds --name N --prompt "..."` — заказать богатый фон.
 - `python3 -m tools.paint --run "RUN" --engine cloudflare|local [--chapter N | --scenes 2-3,2-7]` — рисованные кадры формата `painted-story`; `--channel C --cast-new ID --name ... --role hero|host --description "..."` — новый герой канала, `--cast-redraw ID --run "RUN"` — перерисовать героя. Коды: 3 кончилась норма Cloudflare, 4 часть кадров не удалась на Mac.
+- `python3 -m tools.line --run "RUN" --strip 1-2,1-5` — лента моментов анимации сцен формата `line-story` (кадры-мультфильмы линией, рисует `tools.graphics`).
 - `python3 -m tools.drawing --run "RUN" --sheets [--chapter N | --scenes 2-3,2-7]` — листы кадров для просмотра.
 - `python3 -m tools.produce --run "RUN" --title "..."` — озвучка, сборка, проверки и обложка одной командой.
 - `python3 -m tools.tts --run "RUN"`, `python3 -m tools.render --run "RUN"` — те же шаги по отдельности.
@@ -40,6 +41,7 @@ narrators/         характеры рассказчика: friend, ironist, s
 assets/music/      треки, LICENSES.md
 assets/geo/        контуры стран Natural Earth
 assets/drawing/    фоны, предметы, backgrounds.yaml, LICENSES.md
+assets/line/props/ предметы формата line-story (наши SVG)
 runs/<канал>/<ГГГГ-ММ-ДД>-<слаг>/
   narrator.md topics.json demand.md research/competitors/ outline.md research.md script/<NN>.json script.md sources.md timeline.json
   assets/{clips,images,images/paint,refs,graphics,voice}/ chapters/<NN>.{mp4,wav,hash}

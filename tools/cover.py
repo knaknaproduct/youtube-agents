@@ -38,7 +38,7 @@ def _pick_scene(tl: dict, scene_id: str | None) -> dict:
     if scene_id:
         return find_scene(tl, scene_id)
     for scene in iter_scenes(tl):
-        if scene["visual"]["type"] in ("stock", *STILL_TYPES):
+        if scene["visual"]["type"] in ("stock", "line", *STILL_TYPES):
             return scene
     raise RuntimeError("нет сцены с видео, фото или рисунком: укажите --scene")
 

@@ -7,8 +7,8 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from tools import cover, render, validate
-from tools.common import load_config
+from tools import cover, graphics, render, validate
+from tools.common import effective_config, load_config, load_timeline
 from tools.tts import TTSProvider, VoiceRouter, set_voice, synthesize_scenes
 
 TTS_ROUNDS = 5
@@ -45,6 +45,8 @@ def produce(run_dir: Path, title: str | None = None, provider: TTSProvider | Non
         ("сборка", lambda: render.main(["--run", run])),
         ("финальная проверка", lambda: validate.main(["--run", run, "--stage", "render", "--final"])),
     ]
+    if effective_config(config, load_timeline(Path(run_dir))).get("line"):  # кадры-мультфильмы под настоящую длину реплик
+        steps.insert(1, ("кадры под голос", lambda: graphics.main(["--run", run])))
     if title:
         steps.append(("обложка", lambda: cover.main(["--run", run, "--title", title])))
     for name, step in steps:

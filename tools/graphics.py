@@ -21,6 +21,7 @@ from matplotlib.ticker import FuncFormatter
 from tools.channels import FONT_DIR, load_style
 from tools.common import effective_config, effective_style, find_scene, iter_scenes, load_config, load_timeline, save_timeline, write_status
 from tools.drawing import library_digest, render_drawing
+from tools import line
 from tools.paint import paint_path
 from tools.geo import GEO_FILE, largest_ring, load_countries, ring_box
 
@@ -380,6 +381,15 @@ def render_run(run_dir: Path, config: dict) -> list[Path]:
                     done(name, digest)
                 visual.update(path=f"assets/graphics/{name}", source="generated")
                 continue
+            if kind == "line":  # ролик сцены длиной в реплику: после озвучки перерисуется под голос
+                name = f"line_{scene['id']}.mp4"
+                sec = line.scene_sec(scene, config)
+                digest = _digest(visual["spec"], scene.get("voiceover") or "", sec, line.library_digest(visual["spec"]))
+                if not fresh(name, digest):
+                    line.render_scene(visual["spec"], scene.get("voiceover") or "", sec, folder / name)
+                    done(name, digest)
+                visual.update(path=f"assets/graphics/{name}", source="generated")
+                continue
             if kind not in RENDERERS:
                 continue
             name = f"{kind}_{scene['id']}.mp4"
@@ -421,10 +431,12 @@ def set_visual(run_dir: Path, scene_id: str, kind: str, spec: dict, data_source:
 
 def set_drawings(run_dir: Path, chapter_id: str) -> tuple[list[str], list[str]]:
     """Назначает рисунки всем сценам главы по файлам specs/<сцена>.json за один вызов.
+    В формате с line (line-story) сцены получают тип line — кадр-мультфильм.
     Сцены с картой, графиком или таймлайном не трогает: их назначают по одной через --set.
     Возвращает назначенные сцены и сцены без файла описания."""
     run_dir = Path(run_dir)
     tl = load_timeline(run_dir)
+    kind = "line" if effective_config(load_config(), tl).get("line") else "drawing"
     chapter = next((ch for ch in tl.get("chapters") or [] if str(ch.get("id")) == str(chapter_id)), None)
     if chapter is None:
         raise RuntimeError(f"В timeline.json нет главы {chapter_id}")
@@ -437,7 +449,7 @@ def set_drawings(run_dir: Path, chapter_id: str) -> tuple[list[str], list[str]]:
         if not path.exists():
             missing.append(scene["id"])
             continue
-        _assign(scene, "drawing", _read_spec(path))
+        _assign(scene, kind, _read_spec(path))
         done.append(scene["id"])
     save_timeline(run_dir, tl)
     return done, missing
@@ -447,7 +459,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Заставки, карты, графики и таймлайны запуска")
     ap.add_argument("--run", required=True)
     ap.add_argument("--set", metavar="SCENE", help="назначить сцене графику вместо рисования")
-    ap.add_argument("--type", choices=sorted([*RENDERERS, "drawing"]), help="с --set: map, chart, timeline, number или drawing")
+    ap.add_argument("--type", choices=sorted([*RENDERERS, "drawing", "line"]), help="с --set: map, chart, timeline, number, drawing или line")
     ap.add_argument("--spec-file", help="с --set: JSON с параметрами рисунка")
     ap.add_argument("--data-source", default="", help="с --set: ссылка на источник данных из sources.md")
     ap.add_argument("--set-drawings", metavar="CHAPTER",

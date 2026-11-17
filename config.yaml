@@ -54,3 +54,10 @@ formats:
     painting: true
     style: {font: Golos Text ExtraBold, font_file: GolosTextExtraBold-Static.ttf, accent: B8862B,
             alarm: B03A2E, background: F3EEE3, text: 1B1712, muted: 8A7652}
+  line-story:  # тонкая чёрная линия на белом, кадр-мультфильм на каждую реплику (tools/line.py)
+    max_scene_sec: 10
+    pause_sec: 0.25
+    graphics: true
+    line: true
+    style: {font: Golos Text ExtraBold, font_file: GolosTextExtraBold-Static.ttf, accent: 111111,
+            background: FDFDFB, text: 111111, muted: 8A8A8A}

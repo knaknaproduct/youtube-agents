@@ -202,7 +202,7 @@ def chapter_fingerprint(chapter: dict, run_dir: Path, config: dict, style: dict)
     def frame(sc: dict) -> dict:
         """Перерисованный кадр может совпасть по размеру: рисунки сравниваем по содержимому."""
         path = _resolve(run_dir, sc["visual"]["path"])
-        if sc["visual"]["type"] != "drawing" or not path.exists():
+        if sc["visual"]["type"] not in ("drawing", "line") or not path.exists():
             return {}
         return {"frame": hashlib.sha256(path.read_bytes()).hexdigest()}
 

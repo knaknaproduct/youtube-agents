@@ -1,6 +1,6 @@
 ---
 name: make-video
-description: Полный цикл длинного ролика для YouTube от задачи до final.mp4, обложки и материалов для публикации, с остановками на решение пользователя: тема, план, сценарий, кадры (в форматах стикмена и painted-story) и голос озвучки с оценкой времени. Запуск /make-video --channel science|history|business|money [--format stickman-joke|stickman-mystery|painted-story] [--narrator friend|ironist|storyteller] [--voice движок:имя] [--target-sec N] <задача>. Продолжение с места остановки: /make-video --resume <RUN>.
+description: Полный цикл длинного ролика для YouTube от задачи до final.mp4, обложки и материалов для публикации, с остановками на решение пользователя: тема, план, сценарий, кадры (в форматах стикмена, painted-story и line-story) и голос озвучки с оценкой времени. Запуск /make-video --channel science|history|business|money [--format stickman-joke|stickman-mystery|painted-story|line-story] [--narrator friend|ironist|storyteller] [--voice движок:имя] [--target-sec N] <задача>. Продолжение с места остановки: /make-video --resume <RUN>.
 ---
 
 # /make-video
@@ -58,7 +58,8 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 
 1. Нет `--format` — сначала спроси формат ролика одним вопросом и посоветуй один под задачу. Варианты:
    без формата (стоки и архив), `stickman-joke` (стикмен с шутками), `stickman-mystery` (стикмен,
-   загадка и расследование), `painted-story` (рисованная история с героями канала и карточками цифр).
+   загадка и расследование), `painted-story` (рисованная история с героями канала и карточками цифр), `line-story` (кадры-мультфильмы
+   тонкой линией на белом, для канала `money`).
    Список форматов — ключи `formats` в `config.yaml` и файлы `formats/*.md`. **Жди ответа.** Затем
    `python3 -m tools.doctor`, с форматом `python3 -m tools.doctor --format FORMAT`. Есть ❌ — покажи вывод и остановись. Предупреждение ⚠️ (например, нет mflux) не останавливает.
 2. Нет канала или задачи — спроси и остановись. Канал только `science`, `history`, `business`.
@@ -131,6 +132,13 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 5. Сам просмотри все листы по «Планке качества» из `.claude/agents/illustrator.md`. Брак верни
    illustrator списком сцен, затем шаги 2–3 и `python3 -m tools.drawing --run "RUN" --sheets --scenes <сцены>`:
    открывай только этот лист исправлений, а не все листы заново.
+
+**Формат `line-story`.** Шаги 1–5 выше, с отличиями: illustrator пишет кадры-мультфильмы по разделу
+«Кадры-мультфильмы» своей инструкции; шаг 3 рисует ролики сцен (Chrome, около секунды на сцену); на шаге 5
+кроме листов `sheet_*.jpg` (последний кадр сцены) посмотри анимацию 3–5 сцен главы:
+`python3 -m tools.line --run "RUN" --strip <сцены>`. На СТОПе 4 покажи листы и эти ленты моментов.
+Правка сцены: illustrator, `tools.graphics --run "RUN" --set <id> --type line --spec-file "RUN/assets/graphics/specs/<id>.json"`,
+`tools.graphics --run "RUN"`, листы. После озвучки `tools.produce` сам перерисует сцены под голос.
 
 **Формат `painted-story` (кадры с `painting`).** Шаги 1–5 выше заменяются так:
 
@@ -207,7 +215,7 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 4. Команда остановилась на «проверка озвучки»: смотри шаг 5. На другом шаге — покажи ошибку как есть.
 5. Клип короче реплики — visual-planner для этих сцен, затем шаг 5.2–5.3 и снова этот раздел, до 3
    кругов. Реплика длиннее 15 секунд — scriptwriter разбивает сцену, затем шаг 3 раздела 3 и раздел 6.
-   **С форматом** шаг другой. Реплика длиннее лимита формата, `max_scene_sec` (8 для стикмена, 10 для `painted-story`) — scriptwriter разбивает сцену, затем шаг 3
+   **С форматом** шаг другой. Реплика длиннее лимита формата, `max_scene_sec` (8 для стикмена, 10 для `painted-story` и `line-story`) — scriptwriter разбивает сцену, затем шаг 3
    раздела 3 и **illustrator** только для новых сцен, шаги 2–4 раздела 5 (в `painted-story` — цепочка правок СТОПа 4
    с `tools.paint --scenes`), СТОП 4 только по новым кадрам и снова
    этот раздел. Клипов у рисунков нет, visual-planner не вызывай.

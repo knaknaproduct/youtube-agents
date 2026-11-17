@@ -181,7 +181,7 @@ def test_repaint_chain_is_set_paint_graphics_sheets():
                                   "tools.graphics --run \"RUN\"`;", "--sheets --scenes <id>")]
     assert pos == sorted(pos) and "ОДНУ сцену" in ill
     skill = SKILL.read_text("utf-8")
-    assert "--cast CHANNEL --ids ID" in skill and "`max_scene_sec` (8 для стикмена, 10 для `painted-story`)" in skill and "лимита в 8 секунд" not in skill
+    assert "--cast CHANNEL --ids ID" in skill and "`max_scene_sec` (8 для стикмена, 10 для `painted-story` и `line-story`)" in skill and "лимита в 8 секунд" not in skill
     assert "⚠️" in skill and "только `cloudflare`" in skill
 
 
