@@ -43,11 +43,13 @@ def test_mix_without_music_has_voice_at_minus_14(tmp_path):
 
 
 @needs_ffmpeg
-def test_music_15_db_below_voice(tmp_path):
+def test_music_below_voice_by_config(tmp_path):
     track = make_tone(tmp_path / "t.mp3", 8)
     tl = {"music": [{"file": str(track), "from_chapter": 1}], "chapters": [{"id": 1, "start": 0}]}
     out = mix_audio(_silence(tmp_path / "v.wav", 8), tl, 8, cfg, tmp_path / "o.wav")
-    assert loudness([out]) == pytest.approx(-29, abs=1.5)
+    r = cfg["render"]
+    expected = float(r["target_lufs"]) - float(r["music_below_voice_db"])
+    assert loudness([out]) == pytest.approx(expected, abs=1.5)
 
 
 @needs_ffmpeg

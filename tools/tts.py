@@ -86,7 +86,7 @@ class VoicesToolProvider:
         return TTSResult(sec=float(data["sec"]), words=data["words"])
 
 
-VOICES_TOOL_ENGINES = ("piper", "silero", "elevenlabs", "google", "salute", "yandex")
+VOICES_TOOL_ENGINES = ("piper", "silero", "voicestudio", "elevenlabs", "google", "salute", "yandex")
 
 
 class VoiceRouter:

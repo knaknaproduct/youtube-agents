@@ -199,6 +199,9 @@ def test_tool_provider_passes_args_and_reads_json(tmp_path):
                                                              tmp_path / "v/a.mp3")
     assert res.sec == 1.5 and res.words[0]["text"] == "piper:ru_RU-denis-medium"
     assert (tmp_path / "v/a.mp3").exists()
+    res = VoiceRouter({"voices_tool": str(tool)}).synthesize("текст", "voicestudio:Мой голос",
+                                                             tmp_path / "v/b.mp3")
+    assert res.words[0]["text"] == "voicestudio:Мой голос"
 
 
 @pytest.mark.parametrize("code,error", [(2, VoiceSetupError), (1, RuntimeError)])
