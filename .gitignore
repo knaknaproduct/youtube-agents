@@ -6,3 +6,5 @@ __pycache__/
 .superpowers/
 .cache/
 .venv-mflux/
+.DS_Store
+assets/music/*.mp3
