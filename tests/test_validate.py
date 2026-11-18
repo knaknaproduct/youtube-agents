@@ -12,11 +12,11 @@ cfg = load_config()
 
 
 def test_limits_for_20_minutes():
-    assert duration_limits({"target_sec": 1200}, cfg) == (1020, 1380)
+    assert duration_limits({"target_sec": 1200}, cfg) == (900, 1500)
 
 
 def test_limits_use_config_target_without_timeline_value():
-    assert duration_limits({}, cfg) == (1020, 1380)
+    assert duration_limits({}, cfg) == (900, 1500)
 
 
 def test_script_ok():

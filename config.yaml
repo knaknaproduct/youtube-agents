@@ -1,7 +1,7 @@
 pause_sec: 0.3
 retry_delay_sec: 10
 target_sec: 1200            # цель 20 минут
-duration_tolerance: 0.15    # допустимо от 17 до 23 минут
+duration_tolerance: 0.25    # допустимо от 15 до 25 минут, если так лучше ложится материал
 max_scene_sec: 15           # реплика длиннее разбивается на две сцены
 min_free_gb: 10
 voices_tool: "../Голоса для ИИ"   # движки piper, silero, voicestudio, elevenlabs …; каталог в VOICES.md там же

@@ -92,7 +92,7 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
 
 ## СТОП 2: утверждение плана
 
-Статус `outline waiting_human "утверждение плана"`. Покажи `RUN/outline.md`. **Жди «ок» или
+Статус `outline waiting_human "утверждение плана"`. Покажи `RUN/outline.md` и длину ролика из плана (цель `TARGET`, допустимо ±25%). **Жди «ок» или
 правок.** Правки — снова outline-writer. После «ок» статус `outline done "утверждён"`.
 
 ## 3. Сценарий и факты
