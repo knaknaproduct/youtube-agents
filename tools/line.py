@@ -390,9 +390,9 @@ def _bars(st: dict, grow: float) -> str:
         x = i * (w + gap)
         out += f'<rect x="{x}" y="{-h:.1f}" width="{w}" height="{h:.1f}" fill="{INK if b.get("fill") else "#fff"}"/>'
         if b.get("label"):
-            out += _text(x + w / 2, 42, b["label"], 28)
+            out += _text(x + w / 2, 14 + int(st.get("lsize", 28)), b["label"], int(st.get("lsize", 28)))
         if b.get("top") and grow >= 1:
-            out += _text(x + w / 2, -h - 16, b["top"], 30)
+            out += _text(x + w / 2, -h - 16, b["top"], int(st.get("tsize", 30)))
     return out
 
 
