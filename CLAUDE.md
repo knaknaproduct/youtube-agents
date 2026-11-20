@@ -25,6 +25,7 @@ H.264/AAC) и материалы для ручной публикации. Че�
 - `python3 -m tools.drawing --run "RUN" --sheets [--chapter N | --scenes 2-3,2-7]` — листы кадров для просмотра.
 - `python3 -m tools.produce --run "RUN" --title "..."` — озвучка, сборка, проверки и обложка одной командой.
 - `python3 -m tools.tts --run "RUN"`, `python3 -m tools.render --run "RUN"` — те же шаги по отдельности.
+- Ударения в озвучке: словарь `assets/pronunciation.yaml` (`договор: договОр`). `tools.tts` ставит ударения только в тексте для движка. Правка словаря переозвучивает сцены с этими словами.
 - `python3 -m tools.cover --run "RUN" --title "..."`, `python3 -m tools.metadata --run "RUN"`.
 - Тесты: `python3 -m pytest`.
 
@@ -39,6 +40,7 @@ narrators/         характеры рассказчика: friend, ironist, s
 .claude/agents/    topic-scout, outline-writer, scriptwriter, copywriter, fact-checker,
                    visual-planner, illustrator, metadata-writer, qa-reviewer
 assets/music/      треки, LICENSES.md
+assets/pronunciation.yaml  словарь ударений озвучки
 assets/geo/        контуры стран Natural Earth
 assets/drawing/    фоны, предметы, backgrounds.yaml, LICENSES.md
 assets/line/props/ предметы формата line-story (наши SVG)

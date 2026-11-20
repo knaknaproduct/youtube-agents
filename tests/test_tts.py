@@ -236,3 +236,53 @@ def test_setup_error_is_not_retried(run_dir_two_scenes):
     with pytest.raises(VoiceSetupError):
         synthesize_scenes(run_dir_two_scenes, p, {**load_config(), "retry_delay_sec": 0})
     assert p.calls == 1
+
+
+# --- словарь ударений ---
+
+from tools.tts import apply_pronunciation, load_pronunciation  # noqa: E402
+
+
+class _TextProvider(FakeProvider):
+    def __init__(self):
+        super().__init__()
+        self.texts = []
+
+    def synthesize(self, text, voice, out_path):
+        self.texts.append(text)
+        return super().synthesize(text, voice, out_path)
+
+
+def test_pronunciation_file_accepts_caps_and_acute(tmp_path):
+    f = tmp_path / "p.yaml"
+    f.write_text("договор: договОр\nзвонит: звони́т\nОтрасль: Отрасль\n", "utf-8")
+    assert load_pronunciation(f) == {"договор": "догово́р", "звонит": "звони́т", "отрасль": "о́трасль"}
+    assert load_pronunciation(tmp_path / "нет.yaml") == {}
+
+
+def test_apply_pronunciation_whole_words_keeps_capital():
+    rules = {"договор": "догово́р", "звонит": "звони́т"}
+    text = "Договор готов, банк звонит. Договорённость и созвонится не трогаем."
+    assert apply_pronunciation(text, rules) == (
+        "Догово́р готов, банк звони́т. Договорённость и созвонится не трогаем.")
+    assert apply_pronunciation("уже звони́т", rules) == "уже звони́т"
+
+
+def test_stress_goes_to_engine_not_to_subtitles(run_dir_two_scenes, monkeypatch):
+    monkeypatch.setattr("tools.tts.load_pronunciation", lambda: {"космос": "ко́смос"})
+    p = _TextProvider()
+    synthesize_scenes(run_dir_two_scenes, p, load_config())
+    assert p.texts[0] == "Первая сцена про ко́смос"
+    first = _scenes(run_dir_two_scenes)[0]
+    assert first["voiceover"] == "Первая сцена про космос"
+    assert "́" not in json.dumps(first["audio"]["words"], ensure_ascii=False)
+    assert "́" not in (run_dir_two_scenes / "subtitles.srt").read_text("utf-8")
+
+
+def test_dictionary_change_revoices_only_affected_scenes(run_dir_two_scenes, monkeypatch):
+    p = _TextProvider()
+    monkeypatch.setattr("tools.tts.load_pronunciation", lambda: {})
+    synthesize_scenes(run_dir_two_scenes, p, load_config())
+    monkeypatch.setattr("tools.tts.load_pronunciation", lambda: {"звёзды": "звёзды́"})
+    synthesize_scenes(run_dir_two_scenes, p, load_config())
+    assert p.calls == 3 and p.texts[-1].startswith("Вторая")

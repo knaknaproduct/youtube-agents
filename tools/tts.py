@@ -5,10 +5,13 @@ import argparse
 import asyncio
 import hashlib
 import json
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
+
+import yaml
 
 from tools.common import (
     effective_config, iter_scenes, load_config, load_timeline, retry, save_timeline, write_status,
@@ -133,6 +136,38 @@ def set_voice(run_dir: Path, voice: str) -> None:
         save_timeline(run_dir, tl)
 
 
+STRESS = "\u0301"
+PRONUNCIATION_FILE = Path("assets/pronunciation.yaml")
+_VOWELS = "аеёиоуыэюяАЕЁИОУЫЭЮЯ"
+
+
+def _accent(form: str) -> str:
+    """«договОр» → «догово́р»: заглавная гласная становится ударением, как и знак U+0301."""
+    return "".join(c.lower() + STRESS if c in _VOWELS and c.isupper() else c for c in form)
+
+
+def load_pronunciation(path: Path = PRONUNCIATION_FILE) -> dict[str, str]:
+    """Словарь ударений проекта: слово → форма с ударением. Нет файла — пустой словарь."""
+    if not Path(path).exists():
+        return {}
+    data = yaml.safe_load(Path(path).read_text("utf-8")) or {}
+    return {str(k).lower().replace(STRESS, ""): _accent(str(v)) for k, v in data.items()}
+
+
+def apply_pronunciation(text: str, rules: dict[str, str]) -> str:
+    """Подставляет ударения целыми словами без учёта регистра; заглавная первая буква сохраняется."""
+    if not rules:
+        return text
+    pattern = re.compile(r"(?<![\w\u0301])(" + "|".join(map(re.escape, sorted(rules, key=len, reverse=True)))
+                         + r")(?![\w\u0301])", re.IGNORECASE)
+
+    def sub(m: re.Match) -> str:
+        word, form = m.group(1), rules[m.group(1).lower()]
+        return form[0].upper() + form[1:] if word[0].isupper() else form
+
+    return pattern.sub(sub, text)
+
+
 def _hash(text: str, voice: str) -> str:
     """Кэш озвучки: меняется текст или голос из config.yaml — сцена переозвучивается."""
     return hashlib.sha256(f"{voice}\n{text.strip()}".encode("utf-8")).hexdigest()
@@ -145,16 +180,20 @@ def synthesize_scenes(run_dir: Path, provider: TTSProvider, config: dict) -> Non
         config = effective_config(config, tl)
         voice = pick_voice(config, tl.get("channel"), tl)
         delay = config.get("retry_delay_sec", 1.0)
+        rules = load_pronunciation()
         for scene in iter_scenes(tl):
             audio = scene.get("audio") or {}
             rel = f"assets/voice/scene_{scene['id']}.mp3"
-            digest = _hash(scene["voiceover"], voice)
+            # Движку уходит текст с ударениями из словаря; хэш от него, чтобы правка словаря
+            # переозвучила только сцены с этими словами.
+            text = apply_pronunciation(scene["voiceover"].strip(), rules)
+            digest = _hash(text, voice)
             path = run_dir / rel
             if audio.get("text_hash") != digest or not path.exists() or audio.get("sec") is None:
-                text = scene["voiceover"].strip()
                 res = retry(lambda: provider.synthesize(text, voice, path),
                             attempts=3, delay_sec=delay, no_retry=(VoiceSetupError,))
-                scene["audio"] = {"path": rel, "sec": res.sec, "words": res.words, "text_hash": digest}
+                words = [{**w, "text": w["text"].replace(STRESS, "")} for w in res.words]  # субтитры без знаков
+                scene["audio"] = {"path": rel, "sec": res.sec, "words": words, "text_hash": digest}
                 save_timeline(run_dir, tl)  # сбой сети не отменяет уже готовые сцены
         timed = compute_timings(tl, config["pause_sec"], config["render"]["card_sec"], config["render"]["fps"])
         save_timeline(run_dir, timed)
