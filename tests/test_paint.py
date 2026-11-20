@@ -274,6 +274,13 @@ def test_prompt_parts_are_separate_sentences():
     assert ". image 1: red hair. a car. " in prompt and ".." not in prompt and prompt.endswith("blank signs.")
 
 
+def test_face_hint_only_with_cast():
+    with_cast, _ = paint.build_prompt({"prompt": "a man.", "cast": ["zhenya"]},
+                                      {"zhenya": {"name": "Женя", "description": "red hair."}})
+    without, _ = paint.build_prompt({"prompt": "two doors."}, {})
+    assert paint.FACE in with_cast and paint.FACE not in without
+
+
 def test_model_independent_of_background_model(tmp_path):
     run, root = make(tmp_path, scene_ids=("1-1",))
     fake = Fake()

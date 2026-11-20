@@ -171,6 +171,20 @@ def accent_last_word(title: str, color: str) -> str:
     return f"{ass_escape(head)} {{\\c{color}}}{ass_escape(last)}".strip()
 
 
+OWN_TEXT_VISUALS = ("number", "chart", "line")
+
+
+def scene_caption(sc: dict) -> str:
+    """Надпись поверх кадра. Карточка, график, кадр line-story и рисунок с плашкой или репликой
+    показывают свой текст, и вторая надпись налезла бы на него."""
+    visual = sc.get("visual") or {}
+    spec = visual.get("spec") or {}
+    items = [*(spec.get("items") or []), *(i for p in spec.get("panels") or [] for i in p.get("items") or [])]
+    if visual.get("type") in OWN_TEXT_VISUALS or any(i.get("kind") in ("board", "bubble") for i in items):
+        return ""
+    return str(sc.get("on_screen") or "").strip()
+
+
 def build_chapter_ass(chapter: dict, config: dict, style: dict) -> str:
     """Ключевые слова главы: время отсчитывается от начала файла главы."""
     r = config["render"]
@@ -185,7 +199,7 @@ def build_chapter_ass(chapter: dict, config: dict, style: dict) -> str:
         "", "[Events]", ASS_EVENT_FORMAT,
     ]
     for sc in chapter["scenes"]:
-        text = str(sc.get("on_screen") or "").strip()
+        text = scene_caption(sc)
         if text:
             start = sc["start"] - chapter["start"]
             end = min(start + float(r["on_screen_sec"]), sc["end"] - chapter["start"])
@@ -210,7 +224,7 @@ def chapter_fingerprint(chapter: dict, run_dir: Path, config: dict, style: dict)
         "render": config["render"], "pause": config["pause_sec"], "style": style,
         "chapter": chapter["id"], "card": size(card_path(chapter)),
         "scenes": [{
-            "id": sc["id"], "on_screen": sc.get("on_screen"),
+            "id": sc["id"], "on_screen": scene_caption(sc),
             "visual": sc["visual"], "visual_size": size(sc["visual"]["path"]),
             "voice": sc["audio"].get("text_hash"), "sec": sc["audio"]["sec"],
             "voice_size": size(sc["audio"]["path"]), **frame(sc),

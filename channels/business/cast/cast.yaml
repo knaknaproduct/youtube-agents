@@ -6,6 +6,14 @@ anya:
   name: Аня
   role: hero
   seed: 12007
+host:
+  created: '2026-11-18'
+  description: a man about 35, short brown hair, friendly face, light stubble, dark
+    green sweater over a white collared shirt, dark trousers, calm attentive look
+  engine: local
+  name: Ведущий
+  role: host
+  seed: 21283
 kostya:
   created: '2026-11-12'
   description: a young man about 22, messy light-brown hair, red-and-navy windbreaker

@@ -210,6 +210,18 @@ def test_on_screen_does_not_outlast_scene(run):
     assert f"0:00:{end:05.2f}" in ass and start == 1
 
 
+def test_no_caption_over_frames_with_own_text(run):
+    ch = _chapter(run)
+    sc = ch["scenes"][0]
+    sc["visual"] = {**sc["visual"], "type": "number", "spec": {"kind": "single", "label": "L", "value": "1"}}
+    assert "Факт 1" not in build_chapter_ass(ch, cfg, style)
+    sc["visual"] = {**sc["visual"], "type": "drawing",
+                    "spec": {"painting": {"prompt": "p"}, "items": [{"kind": "board", "title": "Т"}]}}
+    assert "Факт 1" not in build_chapter_ass(ch, cfg, style)
+    sc["visual"]["spec"] = {"painting": {"prompt": "p"}}
+    assert "Факт 1" in build_chapter_ass(ch, cfg, style), "рисунок без плашки надпись сохраняет"
+
+
 def test_empty_on_screen_has_no_event(run):
     ch = _chapter(run)
     ch["scenes"][0]["on_screen"] = " "

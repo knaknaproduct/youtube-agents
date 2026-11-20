@@ -56,7 +56,8 @@ def build_prompt(painting: dict, cast: dict) -> tuple[str, list[str]]:
     """Полный запрос и ключи образцов (cast:<id>, ref:<name>) по порядку: герои, потом предметы."""
     keys = [f"cast:{c}" for c in painting.get("cast") or []] + [f"ref:{r}" for r in painting.get("refs") or []]
     lines = [f"image {i}: {cast[c]['description']}" for i, c in enumerate(painting.get("cast") or [], 1)]
-    parts = [STYLE, FACE] + lines + [str(painting["prompt"]).strip(), BAN]
+    # без героев FACE не нужен: модель рисует лица на дверях, монетах и календарях (проба 19.11)
+    parts = [STYLE] + ([FACE] if lines else []) + lines + [str(painting["prompt"]).strip(), BAN]
     return ". ".join(p.strip().rstrip(".") for p in parts) + ".", keys
 
 
