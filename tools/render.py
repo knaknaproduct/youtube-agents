@@ -157,8 +157,9 @@ def _ass_time(t: float) -> str:
 
 
 def _ass_style(name: str, font: str, size: int, bold: bool, align: int, side: int, margin_v: int,
-               outline: int = 3) -> str:
-    return (f"Style: {name},{font},{size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
+               outline: int = 3, primary: str = "FFFFFF") -> str:
+    c = f"&H00{primary[4:6]}{primary[2:4]}{primary[0:2]}"
+    return (f"Style: {name},{font},{size},{c},{c},&H00000000,&H00000000,"
             f"{-1 if bold else 0},0,0,0,100,100,0,0,1,{outline},0,{align},{side},{side},{margin_v},1")
 
 

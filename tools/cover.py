@@ -17,21 +17,48 @@ from tools.render import (
 )
 
 SIDE_MARGIN = 60
+BAND_SHARE = 0.42   # доля высоты обложки под светлую полосу с заголовком
+BAND_MARGIN = 28
 
 
-def build_cover_ass(title: str, config: dict, style: dict) -> str:
+def build_cover_ass(title: str, config: dict, style: dict, band: bool = False) -> str:
+    """Заголовок по центру кадра, белый с чёрной обводкой. С `band` он тёмный, без обводки,
+    сверху на полосе цвета фона: так в line-story он закрывает собственный заголовок кадра."""
     r = config["render"]
     w, h = int(r["cover_width"]), int(r["cover_height"])
     text = accent_last_word(title, _ass_color(style["accent"]))
+    events = []
+    if band:
+        cover = _ass_style("Cover", style["font"], int(r["cover_title_size_px"]), False, 8, SIDE_MARGIN,
+                           BAND_MARGIN, 0, style["text"])
+        bh = int(h * BAND_SHARE)
+        events.append(f"Dialogue: 0,0:00:00.00,0:00:05.00,Cover,,0,0,0,,"
+                      f"{{\\an7\\pos(0,0)\\1c{_ass_color(style['background'])}\\p1}}m 0 0 l {w} 0 {w} {bh} 0 {bh}")
+    else:
+        cover = _ass_style("Cover", style["font"], int(r["cover_title_size_px"]), False, 5, SIDE_MARGIN, 0,
+                           int(r["cover_outline_px"]))
     return "\n".join([
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}",
         "WrapStyle: 0", "ScaledBorderAndShadow: yes", "YCbCr Matrix: None", "",
         "[V4+ Styles]", ASS_STYLE_FORMAT,
-        _ass_style("Cover", style["font"], int(r["cover_title_size_px"]), False, 5, SIDE_MARGIN, 0,
-                   int(r["cover_outline_px"])),
+        cover,
         "", "[Events]", ASS_EVENT_FORMAT,
-        f"Dialogue: 0,0:00:00.00,0:00:05.00,Cover,,0,0,0,,{text}",
+        *events, f"Dialogue: 1,0:00:00.00,0:00:05.00,Cover,,0,0,0,,{text}",
     ]) + "\n"
+
+
+def _is_dark(rgb: str) -> bool:
+    r, g, b = (int(rgb[i:i + 2], 16) for i in (0, 2, 4))
+    return 0.299 * r + 0.587 * g + 0.114 * b < 96
+
+
+def cover_style(channel_style: dict, style: dict) -> dict:
+    """Акцентное слово должно отличаться от остального заголовка и не тонуть в чёрной обводке.
+    Формат с тёмным акцентом (line-story рисует чёрным) уступает акцент канала, тёмный канал — белый."""
+    if not _is_dark(style["accent"]):
+        return style
+    accent = channel_style["accent"] if not _is_dark(channel_style["accent"]) else "FFFFFF"
+    return {**style, "accent": accent}
 
 
 def _pick_scene(tl: dict, scene_id: str | None) -> dict:
@@ -53,7 +80,10 @@ def make_cover(run_dir: Path, config: dict, title: str, scene_id: str | None = N
     scene = _pick_scene(tl, scene_id)
     if not ffmpeg_has_subtitles():
         raise RuntimeError(NO_LIBASS)
-    style = effective_style(load_style(tl["channel"]), effective_config(config, tl))
+    channel_style = load_style(tl["channel"])
+    run_config = effective_config(config, tl)
+    style = cover_style(channel_style, effective_style(channel_style, run_config))
+    band = bool(run_config.get("cover_band"))
     source = _resolve(run_dir, scene["visual"]["path"])
     seek = [] if scene["visual"]["type"] in STILL_TYPES else ["-ss", str(min(at_sec, clip_duration(source) / 2))]
     r = config["render"]
@@ -62,9 +92,10 @@ def make_cover(run_dir: Path, config: dict, title: str, scene_id: str | None = N
     tmp = Path(tempfile.mkdtemp(prefix="youtube_cover_"))
     try:
         ass = tmp / "cover.ass"
-        ass.write_text(build_cover_ass(title, config, style), "utf-8")
+        ass.write_text(build_cover_ass(title, config, style, band), "utf-8")
+        dim = "" if band else "eq=brightness=-0.06,"
         vf = (f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
-              f"eq=brightness=-0.06,subtitles=filename='{_esc_filter_value(str(ass))}'")
+              f"{dim}subtitles=filename='{_esc_filter_value(str(ass))}'")
         p = subprocess.run(
             ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *seek,
              "-i", str(source), "-frames:v", "1", "-vf", vf, "-q:v", "2", str(out)],

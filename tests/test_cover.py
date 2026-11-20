@@ -6,7 +6,7 @@ import pytest
 from tests.helpers import make_clip, needs_ffmpeg
 from tools.channels import load_style
 from tools.common import load_config
-from tools.cover import build_cover_ass, make_cover
+from tools.cover import build_cover_ass, cover_style, make_cover
 from tools.probe import probe_video
 
 cfg = load_config()
@@ -27,6 +27,19 @@ def test_cover_ass_uses_channel_font_accent_and_escapes():
     text = build_cover_ass("Город {и} остров", cfg, style)
     assert "Город \\{и\\} {\\c&HF7C34F&}остров" in text
     assert "Exo 2 ExtraBold" in text and "PlayResX: 1280" in text
+
+
+def test_cover_dark_format_accent_falls_back_to_channel_then_white():
+    assert cover_style({"accent": "F2552C"}, {"accent": "111111"})["accent"] == "F2552C"
+    assert cover_style({"accent": "101010"}, {"accent": "111111"})["accent"] == "FFFFFF"
+    assert cover_style({"accent": "F2552C"}, {"accent": "E0A92E"})["accent"] == "E0A92E"
+
+
+def test_cover_band_title_is_dark_on_top_without_outline():
+    text = build_cover_ass("Машина в кредит", cfg,
+                           {"font": "F", "accent": "F2552C", "text": "111111", "background": "FDFDFB"}, band=True)
+    assert "Style: Cover,F,110,&H00111111,&H00111111," in text and ",0,0,8,60,60,28,1" in text
+    assert "Dialogue: 0," in text and "\\1c&HFBFDFD&\\p1}m 0 0 l 1280 0 1280 302 0 302" in text
 
 
 @needs_ffmpeg

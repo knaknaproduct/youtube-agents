@@ -60,4 +60,5 @@ formats:
     graphics: true
     line: true
     style: {font: Golos Text ExtraBold, font_file: GolosTextExtraBold-Static.ttf, accent: "111111",
-            background: FDFDFB, text: 111111, muted: 8A8A8A}
+            background: FDFDFB, text: "111111", muted: 8A8A8A}
+    cover_band: true  # заголовок обложки тёмный, на светлой полосе сверху, поверх заголовка кадра
