@@ -6,6 +6,14 @@ anya:
   name: Аня
   role: hero
   seed: 12007
+dasha:
+  created: '2026-11-20'
+  description: a girl about 19, long straight blond hair in a ponytail, round glasses,
+    oversized lavender hoodie, light blue jeans, white sneakers, student backpack
+  engine: cloudflare
+  name: Даша
+  role: hero
+  seed: 43525
 host:
   created: '2026-11-18'
   description: a man about 35, short brown hair, friendly face, light stubble, dark
@@ -14,6 +22,15 @@ host:
   name: Ведущий
   role: host
   seed: 21283
+igor:
+  created: '2026-11-20'
+  description: a man about 55, short grey hair, neat short grey beard, navy business
+    suit, light blue shirt, black leather shoes, standing, whole body visible from
+    head to shoes, business owner
+  engine: cloudflare
+  name: Игорь Семёнович
+  role: hero
+  seed: 61701
 kostya:
   created: '2026-11-12'
   description: a young man about 22, messy light-brown hair, red-and-navy windbreaker
@@ -22,6 +39,23 @@ kostya:
   name: Костя
   role: hero
   seed: 31267
+marina:
+  created: '2026-11-20'
+  description: a woman about 40, shoulder-length wavy auburn hair, warm smile, mustard-yellow
+    knitted sweater, blue jeans, grey sneakers, canvas tote bag on her shoulder, caring
+    mother of a family
+  engine: cloudflare
+  name: Марина
+  role: hero
+  seed: 53750
+sergey:
+  created: '2026-11-20'
+  description: a man about 45, short dark hair with grey temples, broad build, orange
+    work overalls over a dark t-shirt, heavy work boots, skilled tradesman
+  engine: cloudflare
+  name: Сергей
+  role: hero
+  seed: 44555
 valentina:
   created: '2026-11-12'
   description: a woman about 65, short grey curly hair, glasses, knitted burgundy
