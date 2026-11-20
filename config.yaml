@@ -56,7 +56,7 @@ formats:
             alarm: B03A2E, background: F3EEE3, text: 1B1712, muted: 8A7652}
   line-story:  # тонкая чёрная линия на белом, кадр-мультфильм на каждую реплику (tools/line.py)
     max_scene_sec: 10
-    pause_sec: 0.25
+    pause_sec: 0.7  # пауза после реплики: зритель успевает понять кадр (было 0.25, слишком быстро)
     graphics: true
     line: true
     style: {font: Golos Text ExtraBold, font_file: GolosTextExtraBold-Static.ttf, accent: "111111",
