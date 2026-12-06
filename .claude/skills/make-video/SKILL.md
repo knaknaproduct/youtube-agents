@@ -134,7 +134,7 @@ python3 -c "import sys; from tools.common import write_status; write_status(*sys
    открывай только этот лист исправлений, а не все листы заново.
 
 **Формат `line-story`.** Шаги 1–5 выше, с отличиями: illustrator пишет кадры-мультфильмы по разделу
-«Кадры-мультфильмы» своей инструкции; шаг 3 рисует ролики сцен (Chrome, около секунды на сцену); на шаге 5
+«Кадры-мультфильмы» своей инструкции; шаг 3 рисует ролики сцен (Chrome или Firefox, около секунды на сцену); на шаге 5
 кроме листов `sheet_*.jpg` (последний кадр сцены) посмотри анимацию 3–5 сцен главы:
 `python3 -m tools.line --run "RUN" --strip <сцены>`. На СТОПе 4 покажи листы и эти ленты моментов.
 Правка сцены: illustrator, `tools.graphics --run "RUN" --set <id> --type line --spec-file "RUN/assets/graphics/specs/<id>.json"`,

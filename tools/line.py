@@ -3,7 +3,7 @@
 Описание сцены (visual.spec) перечисляет детали кадра и действия. Момент действия задаётся словом
 из реплики («at»: «кредит») или секундой от начала сцены; слово переводится во время по его месту в
 реплике, поэтому после озвучки действия попадают в голос. Линия неподвижна: двигаются только
-действия. Кадры рисует Chrome по 16 штук за запуск, одинаковые кадры рисуются один раз."""
+действия. Кадры рисует браузер (Chrome или Firefox) по 16 штук за запуск, одинаковые кадры рисуются один раз."""
 from __future__ import annotations
 
 import argparse
@@ -21,7 +21,7 @@ from xml.sax.saxutils import escape
 W, H = 1920, 1080
 FLOOR = 900
 FPS = 12                 # рисованная анимация «через кадр»
-GRID = 4                 # кадров в ряду листа: один запуск Chrome рисует GRID×GRID кадров
+GRID = 4                 # кадров в ряду листа: один запуск браузера рисует GRID×GRID кадров
 INK = "#111111"
 PAPER = "#fdfdfb"
 TITLE_FONT = "Golos Text"
@@ -591,15 +591,15 @@ def library_digest(spec: dict, props_root: Path = PROPS) -> str:
 # ---------- отрисовка ----------
 
 def _shoot(svgs: list[str], out_dir: Path, names: list[str]) -> None:
-    """Один запуск Chrome рисует до GRID×GRID кадров листом, лист режется на кадры."""
+    """Один запуск браузера рисует до GRID×GRID кадров листом, лист режется на кадры."""
     from PIL import Image
 
     from tools.common import retry
-    from tools.drawing import chrome_path
+    from tools.drawing import NO_BROWSER, browser_path, screenshot_command
 
-    chrome = chrome_path()
-    if chrome is None:
-        raise RuntimeError("нет Chrome: установите браузер Google Chrome")
+    browser = browser_path()
+    if browser is None:
+        raise RuntimeError(NO_BROWSER)
     cols = min(GRID, len(svgs))
     rows = math.ceil(len(svgs) / cols)
     tiles = "".join(f'<svg x="{(i % cols) * W}" y="{(i // cols) * H}" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{s}</svg>'
@@ -611,11 +611,10 @@ def _shoot(svgs: list[str], out_dir: Path, names: list[str]) -> None:
 
         def attempt() -> None:
             shot.unlink(missing_ok=True)
-            subprocess.run([str(chrome), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
-                            f"--window-size={cols * W},{rows * H}", f"--user-data-dir={tmp}/profile",
-                            f"--screenshot={shot}", page.as_uri()], check=True, capture_output=True, timeout=CHROME_TIMEOUT_SEC)
+            subprocess.run(screenshot_command(browser, page, shot, cols * W, rows * H, Path(tmp) / "profile"),
+                           check=True, capture_output=True, timeout=CHROME_TIMEOUT_SEC)
             if not shot.is_file() or shot.stat().st_size == 0:
-                raise RuntimeError("Chrome не создал картинку")
+                raise RuntimeError("браузер не создал картинку")
 
         retry(attempt, attempts=3)
         sheet = Image.open(shot).convert("RGB")

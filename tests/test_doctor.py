@@ -20,7 +20,7 @@ def all_ok(monkeypatch, tmp_path):
     monkeypatch.setattr(d, "_importable", lambda name: True)
     monkeypatch.setattr(d.shutil, "which", lambda name: f"/opt/homebrew/bin/{name}")
     monkeypatch.setattr(d, "ffmpeg_has_subtitles", lambda: True)
-    monkeypatch.setattr(d, "chrome_path", lambda: tmp_path / "chrome")
+    monkeypatch.setattr(d, "browser_path", lambda: tmp_path / "chrome")
     monkeypatch.setenv("PIXABAY_API_KEY", SECRET)
     monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", SECRET)
     monkeypatch.setenv("CLOUDFLARE_API_TOKEN", SECRET)
@@ -147,7 +147,7 @@ def test_format_checks_pass_when_all_is_ready(all_ok):
 
 
 def test_run_without_format_needs_no_chrome_font_or_cloudflare(all_ok, monkeypatch):
-    monkeypatch.setattr(d, "chrome_path", lambda: None)
+    monkeypatch.setattr(d, "browser_path", lambda: None)
     monkeypatch.delenv("CLOUDFLARE_API_TOKEN")
     (all_ok / "config.yaml").write_text("drawing_font_file: hand.ttf\n", "utf-8")
     assert d.main() == 0
@@ -155,7 +155,7 @@ def test_run_without_format_needs_no_chrome_font_or_cloudflare(all_ok, monkeypat
 
 def test_doctor_reports_missing_chrome(all_ok, monkeypatch, capsys):
     _format_config(all_ok)
-    monkeypatch.setattr(d, "chrome_path", lambda: None)
+    monkeypatch.setattr(d, "browser_path", lambda: None)
     assert d.main(FORMAT) == 1
     assert "Chrome" in capsys.readouterr().out
 

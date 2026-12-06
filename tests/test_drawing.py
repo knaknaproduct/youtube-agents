@@ -1,6 +1,7 @@
 """Рисунки стикмена: описание кадра превращается в SVG."""
 import json
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -379,3 +380,20 @@ def test_cast_sheet_has_every_member(tmp_path):
     assert Image.open(both).width == 2 * Image.open(one).width
     with pytest.raises(ValueError):
         make_cast_sheet("business", tmp_path / "o3", ["nobody"], root)
+
+
+def test_screenshot_command_firefox(tmp_path):
+    from tools.drawing import screenshot_command
+    page, prof = tmp_path / "p.svg", tmp_path / "profile"
+    cmd = screenshot_command(Path("/Applications/Firefox.app/Contents/MacOS/firefox"), page, Path("rel/out.png"), 1920, 1080, prof)
+    assert "--headless" in cmd and "--profile" in cmd and "--window-size=1920,1080" in cmd
+    out = cmd[cmd.index("--screenshot") + 1]
+    assert Path(out).is_absolute() and out.endswith("rel/out.png")
+    assert "devPixelsPerPx" in (prof / "user.js").read_text("utf-8")
+
+
+def test_screenshot_command_chrome(tmp_path):
+    from tools.drawing import screenshot_command
+    cmd = screenshot_command(Path("/x/Google Chrome"), tmp_path / "p.svg", tmp_path / "o.png", 800, 600, tmp_path / "pr")
+    assert "--headless=new" in cmd and f"--screenshot={tmp_path / 'o.png'}" in cmd
+    assert not (tmp_path / "pr").exists()

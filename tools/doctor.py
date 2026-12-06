@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from tools.channels import CHANNELS, FONT_DIR
-from tools.drawing import chrome_path
+from tools.drawing import browser_path, is_firefox
 from tools.env import read_dotenv_key
 from tools.probe import ffmpeg_has_subtitles
 
@@ -118,9 +118,10 @@ def check_channels() -> Check:
 
 
 def check_chrome() -> Check:
-    if chrome_path():
-        return Check(True, "Chrome для рисованных кадров")
-    return Check(False, "Chrome: не найден", "установите браузер Google Chrome")
+    browser = browser_path()
+    if browser:
+        return Check(True, f"{'Firefox' if is_firefox(browser) else 'Chrome'} для рисованных кадров")
+    return Check(False, "браузер для кадров: не найден", "установите Google Chrome или Firefox")
 
 
 def check_drawing_font() -> Check:

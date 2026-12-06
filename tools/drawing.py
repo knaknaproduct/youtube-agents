@@ -18,6 +18,7 @@ from xml.sax.saxutils import escape
 FRAME_W, FRAME_H = 1920, 1080
 LIBRARY = Path("assets/drawing")
 CHROME_APP = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+FIREFOX_APP = Path("/Applications/Firefox.app/Contents/MacOS/firefox")
 CHROME_TIMEOUT_SEC = 120
 COLOR = re.compile(r"#[0-9a-fA-F]{3,8}")
 INK = "#1b1712"
@@ -437,25 +438,60 @@ def library_digest(spec: dict, root: Path = LIBRARY) -> str:
     return h.hexdigest()
 
 
-def chrome_path() -> Path | None:
+def browser_path() -> Path | None:
+    """Браузер для кадров: Chrome, если есть, иначе Firefox."""
     if CHROME_APP.is_file():
         return CHROME_APP
     found = shutil.which("google-chrome") or shutil.which("chromium")
+    if found:
+        return Path(found)
+    if FIREFOX_APP.is_file():
+        return FIREFOX_APP
+    found = shutil.which("firefox")
     return Path(found) if found else None
 
 
+chrome_path = browser_path  # старое имя
+
+
+def is_firefox(browser: Path) -> bool:
+    return "firefox" in browser.name.lower()
+
+
+FIREFOX_PREFS = """user_pref("layout.css.devPixelsPerPx", "1.0");
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("toolkit.telemetry.enabled", false);
+user_pref("app.update.enabled", false);
+user_pref("browser.aboutwelcome.enabled", false);
+"""
+
+
+def screenshot_command(browser: Path, page: Path, out: Path, width: int, height: int, profile: Path) -> list[str]:
+    """Команда снимка страницы без окна; свой профиль не мешает открытому браузеру."""
+    out = Path(out).resolve()  # Firefox молча не сохраняет снимок по относительному пути
+    if is_firefox(browser):
+        profile.mkdir(parents=True, exist_ok=True)
+        (profile / "user.js").write_text(FIREFOX_PREFS, "utf-8")
+        return [str(browser), "--headless", "--no-remote", "--profile", str(profile),
+                f"--window-size={width},{height}", "--screenshot", str(out), page.as_uri()]
+    return [str(browser), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
+            f"--window-size={width},{height}", f"--user-data-dir={profile}",
+            f"--screenshot={out}", page.as_uri()]
+
+
+NO_BROWSER = "нет браузера: установите Google Chrome или Firefox"
+
+
 def _run_chrome(svg: str, out: Path) -> None:
-    chrome = chrome_path()
-    if chrome is None:
-        raise RuntimeError("нет Chrome: установите браузер Google Chrome")
-    with tempfile.TemporaryDirectory() as tmp:  # свой профиль не мешает открытому браузеру
+    browser = browser_path()
+    if browser is None:
+        raise RuntimeError(NO_BROWSER)
+    with tempfile.TemporaryDirectory() as tmp:
         page = Path(tmp) / "frame.svg"
         page.write_text(svg, "utf-8")
-        subprocess.run(
-            [str(chrome), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
-             f"--window-size={FRAME_W},{FRAME_H}", f"--user-data-dir={tmp}/profile",
-             f"--screenshot={out}", page.as_uri()],
-            check=True, capture_output=True, timeout=CHROME_TIMEOUT_SEC)
+        subprocess.run(screenshot_command(browser, page, out, FRAME_W, FRAME_H, Path(tmp) / "profile"),
+                       check=True, capture_output=True, timeout=CHROME_TIMEOUT_SEC)
 
 
 def render_png(svg: str, out: Path, attempts: int = 3) -> Path:
@@ -465,7 +501,7 @@ def render_png(svg: str, out: Path, attempts: int = 3) -> Path:
     out = Path(out)
     try:
         ET.fromstring(svg)
-    except ET.ParseError as e:  # Chrome нарисовал бы страницу с ошибкой вместо кадра
+    except ET.ParseError as e:  # браузер нарисовал бы страницу с ошибкой вместо кадра
         raise RuntimeError(f"кадр {out.name}: неверная разметка: {e}") from e
     out.parent.mkdir(parents=True, exist_ok=True)
     part = out.with_name(f"{out.stem}.part.png")
@@ -474,7 +510,7 @@ def render_png(svg: str, out: Path, attempts: int = 3) -> Path:
         part.unlink(missing_ok=True)
         _run_chrome(svg, part)
         if not part.is_file() or part.stat().st_size == 0:
-            raise RuntimeError("Chrome не создал картинку")
+            raise RuntimeError("браузер не создал картинку")
 
     try:
         retry(attempt, attempts=attempts)
